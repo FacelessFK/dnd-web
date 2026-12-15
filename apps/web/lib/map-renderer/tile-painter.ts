@@ -441,17 +441,27 @@ export function paintRaisedFace(
   variant: number,
 ): void {
   paintTileVariant(context, tile, variant);
+  paintRaisedBevel(context, TILE_PX);
+}
 
-  const bevel = context.createLinearGradient(0, 0, 0, TILE_PX);
+/**
+ * The light-from-above bevel that makes a top face read as raised. Applied
+ * over procedural and painted tops alike, at whatever size they are drawn.
+ */
+export function paintRaisedBevel(
+  context: CanvasRenderingContext2D,
+  size: number,
+): void {
+  const bevel = context.createLinearGradient(0, 0, 0, size);
 
   bevel.addColorStop(0, 'rgba(255, 240, 210, 0.16)');
   bevel.addColorStop(0.5, 'rgba(255, 240, 210, 0)');
   bevel.addColorStop(1, 'rgba(0, 0, 0, 0.18)');
   context.fillStyle = bevel;
-  context.fillRect(0, 0, TILE_PX, TILE_PX);
+  context.fillRect(0, 0, size, size);
   context.strokeStyle = 'rgba(255, 230, 190, 0.2)';
-  context.lineWidth = 2;
-  context.strokeRect(1, 1, TILE_PX - 2, TILE_PX - 2);
+  context.lineWidth = Math.max(2, size / 64);
+  context.strokeRect(1, 1, size - 2, size - 2);
 }
 
 /**

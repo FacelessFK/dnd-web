@@ -2,7 +2,7 @@
  * Every texture the WebGL map needs, painted once and packed into atlases so
  * the whole terrain layer batches into a handful of draw calls.
  */
-import { Rectangle, Texture } from 'pixi.js';
+import { CanvasSource, Rectangle, Texture } from 'pixi.js';
 import type { SceneTerrainTile } from '@dnd/protocol';
 
 import type { MapArt } from './pixi-art';
@@ -16,6 +16,7 @@ import {
   TILE_VARIANTS,
   paintLiquidFrame,
   paintRadialLight,
+  paintRaisedBevel,
   paintRaisedFace,
   paintTileVariant,
 } from './tile-painter';
@@ -53,48 +54,125 @@ function createCanvas(width: number, height: number) {
   return { canvas, context };
 }
 
+/** Atlas slot size when painted art is present: art is downsampled to this. */
+const ART_SLOT_PX = 256;
+
 /**
  * Paints `count` cells into one atlas and returns a lookup of sub-textures.
- * A one-pixel gutter is left around every cell and filled with its own edge,
- * so linear filtering at a tile boundary never samples the neighbouring tile.
+ *
+ * Each slot is surrounded by a gutter filled with the slot's own content,
+ * wrapped around: terrain tiles are seamless, so the gutter is exactly what
+ * lies past the edge. Linear filtering and mipmaps then never sample a
+ * neighbouring tile, even zoomed far out.
  */
-function buildAtlas(
+type PaintedAtlas = {
+  canvas: HTMLCanvasElement;
+  frames: Rectangle[];
+  mipmaps: boolean;
+};
+
+function paintAtlas(
   count: number,
-  paint: (context: CanvasRenderingContext2D, index: number) => void,
-): { source: Texture; frames: Texture[] } {
-  const stride = TILE_PX + 2;
+  paint: (
+    context: CanvasRenderingContext2D,
+    index: number,
+    size: number,
+  ) => void,
+  options: { slotPx?: number; mipmaps?: boolean } = {},
+): PaintedAtlas {
+  const slot = options.slotPx ?? TILE_PX;
+  const gutter = options.mipmaps ? Math.max(2, slot / 16) : 1;
+  const stride = slot + gutter * 2;
   const columns = Math.ceil(Math.sqrt(count));
   const rows = Math.ceil(count / columns);
   const atlas = createCanvas(columns * stride, rows * stride);
-  const scratch = createCanvas(TILE_PX, TILE_PX);
+  const scratch = createCanvas(slot, slot);
 
   for (let index = 0; index < count; index += 1) {
     const x = (index % columns) * stride;
     const y = Math.floor(index / columns) * stride;
 
-    scratch.context.clearRect(0, 0, TILE_PX, TILE_PX);
-    paint(scratch.context, index);
-    // Gutter: stretch the tile one pixel outward on every side.
-    atlas.context.drawImage(scratch.canvas, x, y, stride, stride);
-    atlas.context.clearRect(x + 1, y + 1, TILE_PX, TILE_PX);
-    atlas.context.drawImage(scratch.canvas, x + 1, y + 1);
+    scratch.context.clearRect(0, 0, slot, slot);
+    paint(scratch.context, index, slot);
+    atlas.context.save();
+    atlas.context.beginPath();
+    atlas.context.rect(x, y, stride, stride);
+    atlas.context.clip();
+
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dx = -1; dx <= 1; dx += 1) {
+        atlas.context.drawImage(
+          scratch.canvas,
+          x + gutter + dx * slot,
+          y + gutter + dy * slot,
+        );
+      }
+    }
+
+    atlas.context.restore();
   }
 
-  const source = Texture.from(atlas.canvas);
-
-  source.source.scaleMode = 'linear';
-
   const frames = Array.from({ length: count }, (_, index) => {
-    const x = (index % columns) * stride + 1;
-    const y = Math.floor(index / columns) * stride + 1;
+    const x = (index % columns) * stride + gutter;
+    const y = Math.floor(index / columns) * stride + gutter;
 
-    return new Texture({
-      frame: new Rectangle(x, y, TILE_PX, TILE_PX),
-      source: source.source,
-    });
+    return new Rectangle(x, y, slot, slot);
   });
 
-  return { frames, source };
+  return { canvas: atlas.canvas, frames, mipmaps: options.mipmaps ?? false };
+}
+
+/** GPU textures for one renderer, from an atlas painted once per page. */
+function uploadAtlas(painted: PaintedAtlas): {
+  source: Texture;
+  frames: Texture[];
+} {
+  // An explicit source rather than `Texture.from`, which would register the
+  // canvas in Pixi's global cache and hand a destroyed texture to the next
+  // renderer that asked for it.
+  const source = new Texture({
+    source: new CanvasSource({
+      autoGenerateMipmaps: painted.mipmaps,
+      resource: painted.canvas,
+      scaleMode: 'linear',
+    }),
+  });
+
+  return {
+    frames: painted.frames.map(
+      (frame) => new Texture({ frame, source: source.source }),
+    ),
+    source,
+  };
+}
+
+/**
+ * Atlases are painted once per page and kept. The map remounts whenever the
+ * HUD changes shape, and repainting - and, with painted art, re-decoding
+ * every tile image - on each mount was enough to exhaust a software-rendered
+ * browser. Once painted, the tile images themselves are released.
+ */
+let paintedAtlases: {
+  floors: PaintedAtlas;
+  faces: PaintedAtlas;
+  liquids: PaintedAtlas;
+} | null = null;
+
+/** Procedural painters draw at `TILE_PX`; scale their result into a slot. */
+function paintProcedural(
+  context: CanvasRenderingContext2D,
+  size: number,
+  paint: (context: CanvasRenderingContext2D) => void,
+): void {
+  if (size === TILE_PX) {
+    paint(context);
+    return;
+  }
+
+  const small = createCanvas(TILE_PX, TILE_PX);
+
+  paint(small.context);
+  context.drawImage(small.canvas, 0, 0, size, size);
 }
 
 function canvasTexture(
@@ -144,27 +222,68 @@ function paintToken(context: CanvasRenderingContext2D, kind: MapTokenKind) {
  * atlases fill every slot it does not cover.
  */
 export function createMapTextures(art: MapArt | null = null): MapTextures {
-  const floors = buildAtlas(PAINTED_TILES.length * TILE_VARIANTS, (ctx, i) =>
-    paintTileVariant(
-      ctx,
-      PAINTED_TILES[Math.floor(i / TILE_VARIANTS)]!,
-      i % TILE_VARIANTS,
-    ),
-  );
-  const faces = buildAtlas(RAISED_TILES.length * TILE_VARIANTS, (ctx, i) =>
-    paintRaisedFace(
-      ctx,
-      RAISED_TILES[Math.floor(i / TILE_VARIANTS)]!,
-      i % TILE_VARIANTS,
-    ),
-  );
-  const liquids = buildAtlas(LIQUID_TILES.length * LIQUID_FRAMES, (ctx, i) =>
-    paintLiquidFrame(
-      ctx,
-      LIQUID_TILES[Math.floor(i / LIQUID_FRAMES)]!,
-      i % LIQUID_FRAMES,
-    ),
-  );
+  if (!paintedAtlases) {
+    // With painted tile art the atlases are built at the art's resolution and
+    // mipmapped; procedural tiles that fill the gaps are scaled up to match.
+    const artSlot = art?.hasTileArt()
+      ? { mipmaps: true, slotPx: ART_SLOT_PX }
+      : {};
+    const floorsPainted = paintAtlas(
+      PAINTED_TILES.length * TILE_VARIANTS,
+      (ctx, i, size) => {
+        const tile = PAINTED_TILES[Math.floor(i / TILE_VARIANTS)]!;
+        const variant = i % TILE_VARIANTS;
+        const image = art?.tileImage(tile, variant);
+
+        if (image) {
+          ctx.drawImage(image, 0, 0, size, size);
+        } else {
+          paintProcedural(ctx, size, (small) =>
+            paintTileVariant(small, tile, variant),
+          );
+        }
+      },
+      artSlot,
+    );
+    const facesPainted = paintAtlas(
+      RAISED_TILES.length * TILE_VARIANTS,
+      (ctx, i, size) => {
+        const tile = RAISED_TILES[Math.floor(i / TILE_VARIANTS)]!;
+        const variant = i % TILE_VARIANTS;
+        const image = art?.tileTopImage(tile, variant);
+
+        if (image) {
+          ctx.drawImage(image, 0, 0, size, size);
+          paintRaisedBevel(ctx, size);
+        } else {
+          paintProcedural(ctx, size, (small) =>
+            paintRaisedFace(small, tile, variant),
+          );
+        }
+      },
+      artSlot,
+    );
+    const liquidsPainted = paintAtlas(
+      LIQUID_TILES.length * LIQUID_FRAMES,
+      (ctx, i) =>
+        paintLiquidFrame(
+          ctx,
+          LIQUID_TILES[Math.floor(i / LIQUID_FRAMES)]!,
+          i % LIQUID_FRAMES,
+        ),
+    );
+
+    paintedAtlases = {
+      faces: facesPainted,
+      floors: floorsPainted,
+      liquids: liquidsPainted,
+    };
+    art?.releaseTileImages();
+  }
+
+  const floors = uploadAtlas(paintedAtlases.floors);
+  const faces = uploadAtlas(paintedAtlases.faces);
+  const liquids = uploadAtlas(paintedAtlases.liquids);
 
   const wallShadow = canvasTexture(4, 64, (context) => {
     const gradient = context.createLinearGradient(0, 0, 0, 64);
@@ -197,23 +316,11 @@ export function createMapTextures(art: MapArt | null = null): MapTextures {
 
   return {
     floor(tile, variant) {
-      const painted = art?.tile(tile, variant);
-
-      if (painted) {
-        return painted;
-      }
-
       const index = Math.max(0, PAINTED_TILES.indexOf(tile));
 
       return floors.frames[index * TILE_VARIANTS + (variant % TILE_VARIANTS)]!;
     },
     raisedFace(tile, variant) {
-      const painted = art?.tileTop(tile, variant);
-
-      if (painted) {
-        return painted;
-      }
-
       const index = Math.max(0, RAISED_TILES.indexOf(tile));
 
       return faces.frames[index * TILE_VARIANTS + (variant % TILE_VARIANTS)]!;

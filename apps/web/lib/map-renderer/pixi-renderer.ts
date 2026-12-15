@@ -6,7 +6,13 @@
  * draws comes from the frame - it holds no game state of its own beyond the
  * presentation state needed to animate between two frames.
  */
-import { Application, Container, Graphics, Sprite } from 'pixi.js';
+import {
+  Application,
+  Container,
+  Graphics,
+  RendererType,
+  Sprite,
+} from 'pixi.js';
 
 import type { MapDecor } from '../tactical-map-render';
 import type { MapRenderer, MapRenderFrame } from './frame';
@@ -44,13 +50,21 @@ export async function createPixiMapRenderer(
     return null;
   }
 
+  // Without WebGL, Pixi quietly falls back to its own Canvas 2D renderer,
+  // which skips filters and is not what this renderer was built or measured
+  // on. Decline instead, so the map falls back to the project's own Canvas 2D
+  // renderer - the documented, tested path for machines without WebGL.
+  if ((app.renderer.type & RendererType.BOTH) === 0) {
+    app.destroy({ removeView: true });
+    return null;
+  }
+
   const art = await loadMapArt();
   let textures: MapTextures;
 
   try {
     textures = createMapTextures(art);
   } catch {
-    art.destroy();
     app.destroy(true);
     return null;
   }
@@ -191,8 +205,8 @@ export async function createPixiMapRenderer(
       decor.destroy();
       tokens.destroy();
       app.destroy({ removeView: true }, { children: true });
+      // The art is shared by every renderer on the page; it is not ours to free.
       textures.destroy();
-      art.destroy();
     },
   };
 }
