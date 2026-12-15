@@ -107,17 +107,21 @@ export class PixiTerrainLayer {
           const side = new Sprite(this.textures.floor(tile, variant));
 
           side.position.set(left, top);
+          // Explicit size: painted art may be larger than one cell's worth.
+          side.setSize(TILE_PX, TILE_PX);
           side.tint = 0x6a625a;
           this.floors.addChild(side);
 
           const face = new Sprite(this.textures.raisedFace(tile, variant));
 
           face.position.set(left, top - RAISED_DEPTH_PX);
+          face.setSize(TILE_PX, TILE_PX);
           this.faces.addChild(face);
         } else {
           const floor = new Sprite(this.textures.floor(tile, variant));
 
           floor.position.set(left, top);
+          floor.setSize(TILE_PX, TILE_PX);
           this.floors.addChild(floor);
 
           if (style.liquid && this.textures.liquid(tile, 0)) {

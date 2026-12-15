@@ -4,7 +4,7 @@
  * appearing there. Damage and healing the viewer witnesses get a flash, a
  * shake and a floating number.
  */
-import { Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 
 import {
   getHealthColor,
@@ -15,6 +15,7 @@ import {
   getTokenConditionEffects,
   type TokenConditionEffects,
 } from './entity-visuals';
+import type { MapArt } from './pixi-art';
 import type { MapTextures } from './pixi-textures';
 import { TILE_PX } from './tile-painter';
 import {
@@ -43,6 +44,7 @@ type TokenView = {
   body: Sprite;
   rings: Graphics;
   label: Text;
+  frame: Sprite;
   aura: Graphics;
   pips: Graphics;
   effects: TokenConditionEffects;
@@ -87,7 +89,10 @@ export class PixiTokenLayer {
   private readonly lastHp = new Map<string, number>();
   private floating: FloatingView[] = [];
 
-  constructor(private readonly textures: MapTextures) {
+  constructor(
+    private readonly textures: MapTextures,
+    private readonly art: MapArt | null = null,
+  ) {
     this.root.sortableChildren = true;
   }
 
@@ -259,13 +264,18 @@ export class PixiTokenLayer {
     body.anchor.set(0.5);
     label.anchor.set(0.5);
     label.resolution = 2;
-    root.addChild(shadow, aura, turnRing, body, rings, label, pips);
+    // A painted rim, when the art pack has one for this kind of token.
+    const frame = new Sprite(Texture.EMPTY);
+
+    frame.anchor.set(0.5);
+    root.addChild(shadow, aura, turnRing, body, frame, rings, label, pips);
     this.root.addChild(root);
 
     const view: TokenView = {
       aura,
       body,
       effects: getTokenConditionEffects(token.conditions),
+      frame,
       label,
       motion: retargetTokenMotion(undefined, token.position, now),
       pips,
@@ -293,6 +303,19 @@ export class PixiTokenLayer {
     // Prone: the figure lies down - squashed and tipped over.
     view.body.height = radius * 2 * (effects.prone ? 0.62 : 1);
     view.body.rotation = effects.prone ? -0.45 : 0;
+
+    const frameArt = this.art?.tokenFrame(token.kind) ?? null;
+
+    view.frame.visible = frameArt !== null;
+
+    if (frameArt) {
+      view.frame.texture = frameArt;
+      view.frame.setSize(
+        radius * 2.3,
+        radius * 2.3 * (effects.prone ? 0.62 : 1),
+      );
+      view.frame.rotation = view.body.rotation;
+    }
     view.root.alpha = (token.defeated ? 0.45 : 1) * effects.alpha;
 
     view.aura.clear();

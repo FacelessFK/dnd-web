@@ -8,6 +8,7 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 
 import type { MapDecor } from '../tactical-map-render';
 import { paintDecorPart, type DecorPart } from './decor-painter';
+import type { MapArt } from './pixi-art';
 import {
   hasOpenState,
   resolveDecorVisual,
@@ -61,7 +62,10 @@ export class PixiDecorLayer {
   private readonly views = new Map<string, DecorView>();
   private readonly textures = new Map<DecorPart, Texture>();
 
-  constructor(private readonly lightTexture: Texture) {}
+  constructor(
+    private readonly lightTexture: Texture,
+    private readonly art: MapArt | null = null,
+  ) {}
 
   sync(decor: MapDecor[], selectedId: string, now: number): void {
     const seen = new Set<string>();
@@ -134,7 +138,8 @@ export class PixiDecorLayer {
       } else if (moving && view.visual === 'portal') {
         moving.rotation = now * 0.0016 + view.phase;
         moving.scale.set(
-          (width / TILE_PX) * (1 + Math.sin(now * 0.004 + view.phase) * 0.05),
+          (width / moving.texture.width) *
+            (1 + Math.sin(now * 0.004 + view.phase) * 0.05),
         );
       } else if (moving && view.visual === 'spawn') {
         moving.rotation = now * 0.0005 + view.phase;
@@ -165,6 +170,12 @@ export class PixiDecorLayer {
   }
 
   private texture(part: DecorPart): Texture {
+    const painted = this.art?.prop(part);
+
+    if (painted) {
+      return painted;
+    }
+
     let texture = this.textures.get(part);
 
     if (!texture) {
@@ -227,8 +238,9 @@ export class PixiDecorLayer {
     }
 
     if (moving) {
-      const scaleX = width / TILE_PX;
-      const scaleY = height / TILE_PX;
+      // Relative to the texture, so painted art of any resolution fits.
+      const scaleX = width / moving.texture.width;
+      const scaleY = height / moving.texture.height;
 
       if (view.visual === 'door') {
         moving.anchor.set(0.14, 0.5);

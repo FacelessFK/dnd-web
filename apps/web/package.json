@@ -20,7 +20,8 @@
     "test:preflight:intent-terminality": "node scripts/m2-intent-terminality-preflight.mjs",
     "test:smoke:m2-game-hud": "node scripts/m2-game-hud-acceptance.mjs",
     "test:smoke:m3-fog": "node scripts/m3-fog-projection-smoke.mjs",
-    "bench:map": "node scripts/map-benchmark.mjs"
+    "bench:map": "node scripts/map-benchmark.mjs",
+    "art:manifest": "node scripts/art-manifest.mjs"
   },
   "dependencies": {
     "@dnd/protocol": "workspace:*",
