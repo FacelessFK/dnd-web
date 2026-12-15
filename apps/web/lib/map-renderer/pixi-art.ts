@@ -20,11 +20,17 @@ import type { DecorPart } from './decor-painter';
 export type MapArt = {
   /** How many files loaded; 0 means fully procedural. */
   readonly loadedCount: number;
-  tile(tile: SceneTerrainTile, variant: number): Texture | null;
-  tileTop(tile: SceneTerrainTile, variant: number): Texture | null;
+  /**
+   * Tile art as decoded images, not textures: the texture builder paints them
+   * into its atlases so painted terrain still draws in one batch.
+   */
+  tileImage(tile: SceneTerrainTile, variant: number): ImageBitmap | null;
+  tileTopImage(tile: SceneTerrainTile, variant: number): ImageBitmap | null;
+  hasTileArt(): boolean;
+  /** Frees decoded tile images once they have been painted into atlases. */
+  releaseTileImages(): void;
   prop(part: DecorPart): Texture | null;
   tokenFrame(kind: MapTokenKind): Texture | null;
-  destroy(): void;
 };
 
 async function fetchManifest(): Promise<MapArtManifest> {
@@ -41,66 +47,100 @@ async function fetchManifest(): Promise<MapArtManifest> {
   }
 }
 
-async function loadTexture(path: string): Promise<Texture | null> {
+async function loadBitmap(path: string): Promise<ImageBitmap | null> {
   try {
     const response = await fetch(`${ART_ROOT}/${path}`);
 
-    if (!response.ok) {
-      return null;
-    }
-
-    const bitmap = await createImageBitmap(await response.blob());
-    // Art is painted larger than it is usually shown; mipmaps keep it from
-    // shimmering when the camera zooms out.
-    const source = new ImageSource({
-      autoGenerateMipmaps: true,
-      resource: bitmap,
-      scaleMode: 'linear',
-    });
-
-    return new Texture({ source });
+    return response.ok ? await createImageBitmap(await response.blob()) : null;
   } catch {
     return null;
   }
 }
 
-export async function loadMapArt(): Promise<MapArt> {
+function toTexture(bitmap: ImageBitmap): Texture {
+  // Art is painted larger than it is usually shown; mipmaps keep it from
+  // shimmering when the camera zooms out.
+  return new Texture({
+    source: new ImageSource({
+      autoGenerateMipmaps: true,
+      resource: bitmap,
+      scaleMode: 'linear',
+    }),
+  });
+}
+
+/**
+ * The art for this page, loaded once and shared by every renderer: the map
+ * remounts as the HUD changes shape, and each mount re-fetching and
+ * re-decoding the whole pack was wasted work and memory.
+ */
+let sharedArt: Promise<MapArt> | null = null;
+
+export function loadMapArt(): Promise<MapArt> {
+  sharedArt ??= loadMapArtOnce();
+
+  return sharedArt;
+}
+
+async function loadMapArtOnce(): Promise<MapArt> {
   const manifest = await fetchManifest();
-  const paths = listMapArtPaths(manifest);
-  const loaded = new Map<string, Texture>();
+  const bitmaps = new Map<string, ImageBitmap>();
 
   await Promise.all(
-    paths.map(async (path) => {
-      const texture = await loadTexture(path);
+    listMapArtPaths(manifest).map(async (path) => {
+      const bitmap = await loadBitmap(path);
 
-      if (texture) {
-        loaded.set(path, texture);
+      if (bitmap) {
+        bitmaps.set(path, bitmap);
       }
     }),
   );
 
+  // Props and token rims are few, so each is its own texture; created on
+  // first use and owned here.
+  const textures = new Map<string, Texture>();
+  const texture = (path: string | undefined) => {
+    const bitmap = path ? bitmaps.get(path) : undefined;
+
+    if (!path || !bitmap) {
+      return null;
+    }
+
+    let made = textures.get(path);
+
+    if (!made) {
+      made = toTexture(bitmap);
+      textures.set(path, made);
+    }
+
+    return made;
+  };
   const pick = (list: string[] | undefined, variant: number) => {
-    const present = (list ?? []).filter((path) => loaded.has(path));
+    const present = (list ?? []).filter((path) => bitmaps.has(path));
 
     return present.length > 0
-      ? loaded.get(present[Math.abs(variant) % present.length]!)!
+      ? bitmaps.get(present[Math.abs(variant) % present.length]!)!
       : null;
   };
-  const one = (path: string | undefined) =>
-    path ? (loaded.get(path) ?? null) : null;
+  const tilePaths = [
+    ...Object.values(manifest.tiles).flat(),
+    ...Object.values(manifest.tileTops).flat(),
+  ];
+
+  const tileArt = tilePaths.some((path) => bitmaps.has(path));
 
   return {
-    loadedCount: loaded.size,
-    prop: (part) => one(manifest.props[part]),
-    tile: (tile, variant) => pick(manifest.tiles[tile], variant),
-    tileTop: (tile, variant) => pick(manifest.tileTops[tile], variant),
-    tokenFrame: (kind) => one(manifest.tokenFrames[kind]),
-    destroy() {
-      for (const texture of loaded.values()) {
-        texture.destroy(true);
+    hasTileArt: () => tileArt,
+    loadedCount: bitmaps.size,
+    prop: (part) => texture(manifest.props[part]),
+    tileImage: (tile, variant) => pick(manifest.tiles[tile], variant),
+    tileTopImage: (tile, variant) => pick(manifest.tileTops[tile], variant),
+    tokenFrame: (kind) => texture(manifest.tokenFrames[kind]),
+    releaseTileImages() {
+      for (const path of tilePaths) {
+        bitmaps.get(path)?.close();
+        bitmaps.delete(path);
       }
-
-      loaded.clear();
     },
   };
 }

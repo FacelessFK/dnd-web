@@ -6,7 +6,8 @@
 //                                           [--uncapped] [--headed]
 //                                           [--only LABEL] [--screenshots DIR]
 //                                           [--phases pan-48px,close-120px,whole-map]
-//                                           [--center X,Y]
+//                                           [--center X,Y] [--software]
+//                                           [--dpr 2]
 //
 // --uncapped lifts the vsync cap so the numbers show headroom above 60 fps
 // rather than flat-lining at the display rate. The GPU Chrome actually used is
@@ -35,6 +36,10 @@ const seconds = Number(readFlag('--seconds') ?? '6');
 const outFile = readFlag('--out');
 const uncapped = args.includes('--uncapped');
 const headed = args.includes('--headed');
+// Software rasterising, as the smokes and CI run: what a machine without a
+// usable GPU gets.
+const software = args.includes('--software');
+const dpr = Number(readFlag('--dpr') ?? '1');
 const width = 1600;
 const height = 900;
 
@@ -100,9 +105,13 @@ async function main() {
     `--window-size=${width},${height}`,
     `--remote-debugging-port=${debugPort}`,
     `--user-data-dir=${userDataDir}`,
-    '--ignore-gpu-blocklist',
-    '--enable-gpu-rasterization',
-    '--use-angle=default',
+    ...(software
+      ? ['--disable-gpu']
+      : [
+          '--ignore-gpu-blocklist',
+          '--enable-gpu-rasterization',
+          '--use-angle=default',
+        ]),
     ...(uncapped ? ['--disable-gpu-vsync', '--disable-frame-rate-limit'] : []),
     '--no-first-run',
     '--no-default-browser-check',
@@ -125,7 +134,7 @@ async function main() {
   await page.send('Runtime.enable');
   await page.send('Page.enable');
   await page.send('Emulation.setDeviceMetricsOverride', {
-    deviceScaleFactor: 1,
+    deviceScaleFactor: dpr,
     height,
     mobile: false,
     width,
@@ -177,7 +186,7 @@ async function main() {
 
   const report = {
     capturedAt: new Date().toISOString(),
-    mode: { headed, nextMode: 'dev', uncapped },
+    mode: { dpr, headed, nextMode: 'dev', software, uncapped },
     results,
   };
 

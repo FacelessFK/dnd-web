@@ -351,12 +351,18 @@ vsync cap lifted so it shows headroom rather than flat-lining at 60:
 
 | renderer                | pan, 48px cells   | close, 120px | whole map        |
 | ----------------------- | ----------------- | ------------ | ---------------- |
-| PixiJS                  | 182 fps           | 198 fps      | 199 fps          |
-| PixiJS, player fog r=30 | 203 fps           | 224 fps      | 207 fps          |
-| Canvas 2D               | 108 fps, 23% slow | 454 fps      | 29 fps, 73% slow |
+| PixiJS                  | 169 fps           | 183 fps      | 199 fps          |
+| PixiJS, player fog r=30 | 202 fps           | 223 fps      | 210 fps          |
+| Canvas 2D               | 117 fps, 17% slow | 353 fps      | 25 fps, 75% slow |
 
-"Slow" is the share of frames over 20 ms. PixiJS stays at or under 1% slow
-frames in every phase; its p95 frame time stays under 10 ms. Capped at 60 Hz, PixiJS holds
+"Slow" is the share of frames over 20 ms. These numbers are with the painted
+art pack in place. PixiJS stays at or under 1% slow frames in every phase; its
+p95 frame time stays under 11 ms. One honest exception at the 60 Hz cap: with
+painted art, the whole-map overview - all 10,000 cells on screen at once -
+averages 55 fps with 8% missed frames on this GPU, while panning and close
+views hold 60. Uncapped the same view runs at 176+ fps, so the cost is the
+mipmapped art's filtering at extreme zoom-out on an iGPU that clocks down
+under vsync, not frame budget. Capped at 60 Hz, PixiJS holds
 60 fps in every phase while Canvas 2D drops to 39 fps panning and 19 fps on the
 whole map. Machine: Intel UHD Graphics 620 through ANGLE/Mesa - a modest laptop
 GPU, which is the PRD §17 target. Two fixes the benchmark found are in the
@@ -386,9 +392,27 @@ the one field M4 added to what the renderer may know - and every cell's
 accessible label names them in the reader's language. That label also stopped
 saying "Cell" in English to Persian screen readers.
 
-**Still open in M4.** Painted art to replace the procedural tiles and props;
-trap animations (traps are not yet scene data); visual capture diffs. The
-procedural art is a stand-in, not the visual identity.
+**Landed in the third wave: painted art.** A Codex-painted pack - 60 floor
+tiles, 8 wall tops, 13 props and 4 token rims - replaces the procedural art,
+which stays as the fallback for any slot without a file. Art lives in
+`apps/web/public/assets/map/` and is listed in `manifest.json`, which
+`art:manifest` writes from the files present after checking names, format,
+shape and size. It ships as WebP (2.5 MB, from 27 MB of PNG). Tile art is
+painted into the same terrain atlases as before, at 256 px per cell with
+mipmaps and a wrapped gutter, so painted terrain still draws in one batch.
+Art and atlases are built once per page and shared across remounts.
+
+Without WebGL, PixiJS used to fall back silently to its own Canvas 2D
+renderer - which skips filters and, with the art pack, ran a software-rendered
+browser out of memory. It now declines, and the project's own Canvas 2D
+renderer takes over, as this section always said it would. The headless
+smokes, which run without a GPU, therefore exercise that fallback; the GPU
+path is covered by `bench:map` and by looking.
+
+**Still open in M4.** Trap animations (traps are not scene data yet); visual
+capture diffs (`visual-capture.mjs` stops at "Start Encounter", a harness
+problem that predates M4); the whole-map overview at the 60 Hz cap; art load
+time on a first visit, which is not yet measured.
 
 ---
 

@@ -1,6 +1,129 @@
 {
-  "props": {},
-  "tileTops": {},
-  "tiles": {},
-  "tokenFrames": {}
+  "props": {
+    "archway": "props/archway.webp",
+    "barrel": "props/barrel.webp",
+    "boulder": "props/boulder.webp",
+    "bush": "props/bush.webp",
+    "chest": "props/chest.webp",
+    "crate": "props/crate.webp",
+    "door_frame": "props/door_frame.webp",
+    "door_leaf": "props/door_leaf.webp",
+    "gate_bars": "props/gate_bars.webp",
+    "gate_frame": "props/gate_frame.webp",
+    "portal_ring": "props/portal_ring.webp",
+    "spawn_rune": "props/spawn_rune.webp",
+    "stairs": "props/stairs.webp"
+  },
+  "tileTops": {
+    "wall_brick": [
+      "tiles/wall_brick_top_0.webp",
+      "tiles/wall_brick_top_1.webp",
+      "tiles/wall_brick_top_2.webp",
+      "tiles/wall_brick_top_3.webp"
+    ],
+    "wall": [
+      "tiles/wall_top_0.webp",
+      "tiles/wall_top_1.webp",
+      "tiles/wall_top_2.webp",
+      "tiles/wall_top_3.webp"
+    ]
+  },
+  "tiles": {
+    "chasm": [
+      "tiles/chasm_0.webp",
+      "tiles/chasm_1.webp",
+      "tiles/chasm_2.webp",
+      "tiles/chasm_3.webp"
+    ],
+    "deep_water": [
+      "tiles/deep_water_0.webp",
+      "tiles/deep_water_1.webp",
+      "tiles/deep_water_2.webp",
+      "tiles/deep_water_3.webp"
+    ],
+    "dirt": [
+      "tiles/dirt_0.webp",
+      "tiles/dirt_1.webp",
+      "tiles/dirt_2.webp",
+      "tiles/dirt_3.webp"
+    ],
+    "flagstone": [
+      "tiles/flagstone_0.webp",
+      "tiles/flagstone_1.webp",
+      "tiles/flagstone_2.webp",
+      "tiles/flagstone_3.webp"
+    ],
+    "grass": [
+      "tiles/grass_0.webp",
+      "tiles/grass_1.webp",
+      "tiles/grass_2.webp",
+      "tiles/grass_3.webp"
+    ],
+    "ice": [
+      "tiles/ice_0.webp",
+      "tiles/ice_1.webp",
+      "tiles/ice_2.webp",
+      "tiles/ice_3.webp"
+    ],
+    "lava": [
+      "tiles/lava_0.webp",
+      "tiles/lava_1.webp",
+      "tiles/lava_2.webp",
+      "tiles/lava_3.webp"
+    ],
+    "rubble": [
+      "tiles/rubble_0.webp",
+      "tiles/rubble_1.webp",
+      "tiles/rubble_2.webp",
+      "tiles/rubble_3.webp"
+    ],
+    "sand": [
+      "tiles/sand_0.webp",
+      "tiles/sand_1.webp",
+      "tiles/sand_2.webp",
+      "tiles/sand_3.webp"
+    ],
+    "stone": [
+      "tiles/stone_0.webp",
+      "tiles/stone_1.webp",
+      "tiles/stone_2.webp",
+      "tiles/stone_3.webp"
+    ],
+    "void": [
+      "tiles/void_0.webp",
+      "tiles/void_1.webp",
+      "tiles/void_2.webp",
+      "tiles/void_3.webp"
+    ],
+    "wall": [
+      "tiles/wall_0.webp",
+      "tiles/wall_1.webp",
+      "tiles/wall_2.webp",
+      "tiles/wall_3.webp"
+    ],
+    "wall_brick": [
+      "tiles/wall_brick_0.webp",
+      "tiles/wall_brick_1.webp",
+      "tiles/wall_brick_2.webp",
+      "tiles/wall_brick_3.webp"
+    ],
+    "water": [
+      "tiles/water_0.webp",
+      "tiles/water_1.webp",
+      "tiles/water_2.webp",
+      "tiles/water_3.webp"
+    ],
+    "wood": [
+      "tiles/wood_0.webp",
+      "tiles/wood_1.webp",
+      "tiles/wood_2.webp",
+      "tiles/wood_3.webp"
+    ]
+  },
+  "tokenFrames": {
+    "ally": "tokens/frame_ally.webp",
+    "monster": "tokens/frame_monster.webp",
+    "npc": "tokens/frame_npc.webp",
+    "player": "tokens/frame_player.webp"
+  }
 }
