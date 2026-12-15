@@ -191,3 +191,89 @@ test('db-backed scene store fails safely for missing scenes', async () => {
       error instanceof SceneStoreError && error.code === 'scene_not_found',
   );
 });
+
+function concealableScene(sceneId: string, sessionId: string) {
+  return {
+    id: sceneId,
+    sessionId,
+    name: `Scene ${sceneId.slice(-4)}`,
+    grid: { cellSizeFeet: 5, width: 6, height: 6 },
+    terrain: null,
+    entities: [
+      {
+        id: `scene_entity_${sceneId.slice(-36)}`,
+        type: 'monster' as const,
+        name: 'Lurker',
+        position: { x: 1, y: 1 },
+        footprint: { width: 1, height: 1 },
+        blocksMovement: true,
+        blocksVision: false,
+        combatant: null,
+        hidden: false,
+        meta: {},
+      },
+    ],
+    createdAt: '2026-01-01T00:00:00.000Z',
+    updatedAt: '2026-01-01T00:00:00.000Z',
+  };
+}
+
+// The M1 browser acceptance caught a concealed creature's ID in a Player frame
+// after the GM had re-concealed it. The projection was right; the scene it was
+// handed was stale. A transaction used to fork the whole scene cache when it
+// started and put the whole fork back when it committed, so a transaction that
+// overlapped another's commit restored every scene to how it looked before -
+// including un-hiding a creature the other transaction had just concealed.
+test('committing a transaction merges only the scenes it wrote, never reverting another commit', async () => {
+  const database = new InMemorySceneRecordDatabase();
+  const store = await DbBackedSceneStore.fromDatabase(database);
+  const concealedSceneId = 'scene_aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  const otherSceneId = 'scene_bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+
+  await store.createScene(concealableScene(concealedSceneId, 'ABC123'));
+  await store.createScene(concealableScene(otherSceneId, 'XYZ789'));
+
+  // Two transactions start from the same cache.
+  const concealing = store.forkForTransaction(database);
+  const unrelated = store.forkForTransaction(database);
+
+  const scene = concealing.getScene(concealedSceneId);
+
+  await concealing.saveScene({
+    ...scene,
+    entities: scene.entities.map((entity) => ({ ...entity, hidden: true })),
+  });
+  store.applyCommittedScenes(concealing.changedScenes());
+
+  assert.equal(store.getScene(concealedSceneId).entities[0]!.hidden, true);
+
+  // The other one, which never touched that scene, commits afterwards.
+  const other = unrelated.getScene(otherSceneId);
+
+  await unrelated.saveScene({ ...other, name: 'Renamed elsewhere' });
+  store.applyCommittedScenes(unrelated.changedScenes());
+
+  assert.equal(
+    store.getScene(concealedSceneId).entities[0]!.hidden,
+    true,
+    'an unrelated commit must not un-hide a concealed creature',
+  );
+  assert.equal(store.getScene(otherSceneId).name, 'Renamed elsewhere');
+});
+
+test('a transaction that wrote nothing changes nothing on commit', async () => {
+  const database = new InMemorySceneRecordDatabase();
+  const store = await DbBackedSceneStore.fromDatabase(database);
+  const sceneId = 'scene_cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+
+  await store.createScene(concealableScene(sceneId, 'ABC123'));
+
+  const idle = store.forkForTransaction(database);
+  const scene = store.getScene(sceneId);
+
+  await store.saveScene({ ...scene, name: 'Changed after the fork' });
+
+  assert.equal(idle.changedScenes().size, 0);
+  store.applyCommittedScenes(idle.changedScenes());
+  assert.equal(store.getScene(sceneId).name, 'Changed after the fork');
+});

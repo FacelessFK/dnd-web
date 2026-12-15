@@ -14,6 +14,7 @@ import {
   type IdempotentCommand,
 } from './command-idempotency-store.js';
 import type { CommandEventOutboxDispatcherLike } from './command-event-outbox-dispatcher.js';
+import { runSerializedSceneWrite } from './scene-write-queue.js';
 import { acquireTransactionalIdempotencyClaim } from './db-transactional-idempotency-claim.js';
 import { DbBackedSceneStore } from './db-scene-store.js';
 import type {
@@ -105,13 +106,23 @@ export class DbBackedSceneCommandTransactionBoundary {
       );
     }
 
-    const result = await this.unitOfWork.transaction((context) =>
-      this.runInTransaction(context, params),
-    );
+    const scenes = params.runtime.scenes;
+    // The cache merge happens inside the lane, so the next transaction for
+    // this session forks a cache that already contains this commit.
+    const result = await runSerializedSceneWrite(
+      getCommandSessionId(params.command),
+      async () => {
+        const committed = await this.unitOfWork.transaction((context) =>
+          this.runInTransaction(context, params),
+        );
 
-    if (result.sceneCache) {
-      params.runtime.scenes.replaceScenes(result.sceneCache);
-    }
+        if (committed.sceneCache) {
+          scenes.applyCommittedScenes(committed.sceneCache);
+        }
+
+        return committed;
+      },
+    );
 
     if (result.dispatchIdempotencyKey && this.outboxDispatcher) {
       try {
@@ -196,7 +207,7 @@ export class DbBackedSceneCommandTransactionBoundary {
       return {
         dispatchIdempotencyKey: commandEvents.length ? idempotencyKey : null,
         response,
-        sceneCache: transactionScenes.cloneScenes(),
+        sceneCache: transactionScenes.changedScenes(),
       };
     }
 
