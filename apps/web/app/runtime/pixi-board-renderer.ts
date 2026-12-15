@@ -661,13 +661,11 @@ export class PixiBoardRenderer {
     targetRing
       .ellipse(0, 0, 0.55, 0.23)
       .stroke({ alpha: 1, color: 0xff6a55, width: 0.06 });
-    rings
-      .ellipse(0, 0, 0.46, 0.19)
-      .stroke({
-        alpha: 0.7,
-        color: hexColor(this.ringColor(token)),
-        width: 0.04,
-      });
+    rings.ellipse(0, 0, 0.46, 0.19).stroke({
+      alpha: 0.7,
+      color: hexColor(this.ringColor(token)),
+      width: 0.04,
+    });
 
     root.addChild(shadow, rings, turnRing, targetRing, figure, hpBar);
     this.tokenLayer.addChild(root);

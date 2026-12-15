@@ -27,25 +27,39 @@ Status: `todo` | `doing` | `review` | `done`
 
 ### M0
 
-| ID | Task | Owner | Status |
-| --- | --- | --- | --- |
-| M0-1 | Run `corepack pnpm install` and the full baseline gates; report exact pass/fail | Codex | todo |
-| M0-2 | `git config core.fileMode false` locally (volume causes mode-only diffs) | user | todo |
+| ID   | Task                                                                            | Owner | Status |
+| ---- | ------------------------------------------------------------------------------- | ----- | ------ |
+| M0-1 | Run `corepack pnpm install` and the full baseline gates; report exact pass/fail | Codex | todo   |
+| M0-2 | `git config core.fileMode false` locally (volume causes mode-only diffs)        | user  | todo   |
 
 ### M1 (visual game board)
 
-| ID | Task | Owner | Status |
-| --- | --- | --- | --- |
-| M1-1 | PixiJS board spike inside `/runtime`: terrain tiles, wall/water/fire look, sprite tokens, camera, behind a flag with DOM grid fallback | Claude | todo |
-| M1-2 | Movement/hit animations driven by existing events | Claude | todo |
-| M1-3 | Game-style HUD: board fullscreen, panels as drawers/overlays | Claude | todo |
+| ID   | Task                                                                                                                                   | Owner  | Status |
+| ---- | -------------------------------------------------------------------------------------------------------------------------------------- | ------ | ------ |
+| M1-1 | PixiJS board spike inside `/runtime`: terrain tiles, wall/water/fire look, sprite tokens, camera, behind a flag with DOM grid fallback | Claude | review |
+| M1-2 | Movement/hit animations driven by existing events                                                                                      | Claude | review |
+| M1-3 | Game-style HUD: board fullscreen, panels as drawers/overlays                                                                           | Claude | review |
 
 ### M2 prerequisites (server/protocol, can start now, no UI dependency)
 
-| ID | Task | Owner | Status |
-| --- | --- | --- | --- |
-| M2-1 | `MapDocument` schema + validation + tests (protocol/shared), design note first | Codex | todo |
-| M4-1 | Deterministic seedable dice engine in `packages/rules` (d20, advantage/disadvantage, expressions) + tests | Codex | todo |
+| ID   | Task                                                                                                      | Owner | Status |
+| ---- | --------------------------------------------------------------------------------------------------------- | ----- | ------ |
+| M2-1 | `MapDocument` schema + validation + tests (protocol/shared), design note first                            | Codex | todo   |
+| M4-1 | Deterministic seedable dice engine in `packages/rules` (d20, advantage/disadvantage, expressions) + tests | Codex | todo   |
+
+### M1 implementation notes (branch `claude/m1-pixi-board-f2060c`)
+
+- The board was already a Canvas 2D `TacticalMap` (not a DOM CSS grid). Pixi is
+  now the default drawing layer inside it; `?renderer=canvas` (alias `dom`)
+  keeps the Canvas 2D path and its keyboard-operable DOM grid. WebGL being
+  unavailable, or a map over 12,000 cells, also falls back automatically.
+- Art is generated procedurally at runtime (`apps/web/lib/board-textures.ts`):
+  no binary assets, no third-party licence. `pixi.js` 8.23.0 is MIT licensed.
+- Game view: the "Game view" button or `?view=game`. Opt-in because the smoke
+  harness clicks cockpit buttons by position; making it the default needs the
+  harness to open the drawer first.
+- Animations only interpolate between two server read-model snapshots
+  (`apps/web/lib/board-animation.ts`); the server stays authoritative.
 
 ## Codex Prompts
 
