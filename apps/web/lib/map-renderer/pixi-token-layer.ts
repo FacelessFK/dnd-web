@@ -15,6 +15,7 @@ import type { MapTextures } from './pixi-textures';
 import { TILE_PX } from './tile-painter';
 import {
   detectHpChanges,
+  getDefeatProgress,
   getHitIntensity,
   retargetTokenMotion,
   sampleFloatingNumber,
@@ -32,6 +33,8 @@ type TokenView = {
   signature: string;
   motion: TokenMotion;
   hitAt?: number;
+  /** Set only when the viewer watched the token go down. */
+  defeatedAt?: number;
   hitKind?: 'damage' | 'heal';
   root: Container;
   shadow: Graphics;
@@ -111,6 +114,12 @@ export class PixiTokenLayer {
 
       const signature = signatureOf(token);
 
+      if (token.defeated && !view.token.defeated) {
+        view.defeatedAt = now;
+      } else if (!token.defeated) {
+        view.defeatedAt = undefined;
+      }
+
       view.token = token;
 
       if (signature !== view.signature) {
@@ -173,6 +182,15 @@ export class PixiTokenLayer {
 
         view.turnRing.alpha = 0.35 + pulse * 0.5;
         view.turnRing.scale.set(1 + pulse * 0.05);
+      }
+
+      if (view.token.defeated) {
+        const down = getDefeatProgress(view.defeatedAt, now);
+
+        view.root.alpha = 1 - 0.55 * down;
+        view.root.scale.set(1 - 0.12 * down);
+      } else {
+        view.root.scale.set(1);
       }
 
       view.body.tint =

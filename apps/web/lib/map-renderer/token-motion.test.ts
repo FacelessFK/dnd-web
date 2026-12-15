@@ -7,6 +7,7 @@ import {
   createRestingMotion,
   detectHpChanges,
   easeOutCubic,
+  getDefeatProgress,
   getHitIntensity,
   getMotionDurationMs,
   retargetTokenMotion,
@@ -138,4 +139,11 @@ test('WebGL is the default renderer and canvas is opt-in', () => {
   assert.equal(resolveRequestedRendererKind('?renderer=canvas'), 'canvas2d');
   assert.equal(resolveRequestedRendererKind('?renderer=canvas2d'), 'canvas2d');
   assert.equal(resolveRequestedRendererKind('?renderer=bogus'), 'pixi');
+});
+
+test('defeat collapse eases to its final state and skips tokens seen already down', () => {
+  assert.equal(getDefeatProgress(undefined, 0), 1);
+  assert.equal(getDefeatProgress(100, 100), 0);
+  assert.ok(getDefeatProgress(100, 250) > 0 && getDefeatProgress(100, 250) < 1);
+  assert.equal(getDefeatProgress(100, 100 + 450), 1);
 });
