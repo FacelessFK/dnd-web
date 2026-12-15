@@ -14,6 +14,8 @@ import {
 import type { ActiveSceneState, ScenePosition } from '@dnd/protocol';
 
 import { useI18n } from '../../lib/i18n';
+import { buildCellAriaLabel } from '../../lib/map-renderer/cell-aria-label';
+import { localizeConditionList } from '../../lib/runtime-condition-labels';
 import type { MapRenderFrame } from '../../lib/map-renderer/frame';
 import { useMapRenderer } from '../../lib/map-renderer/use-map-renderer';
 import {
@@ -29,8 +31,7 @@ import {
   toCellKey,
   worldToScreen,
   type MapCamera,
-  type MapDecor,
-  type MapToken,
+  type MapCharacterSummary,
   type ViewportSize,
 } from '../../lib/tactical-map-render';
 import { buildRenderedTerrain } from '../../lib/runtime-scene-view';
@@ -38,10 +39,7 @@ import type { RuntimeScene } from '../../lib/runtime-scene-view';
 
 export type TacticalMapProps = {
   activeScene: ActiveSceneState | null;
-  characterNamesByParticipant: Record<
-    string,
-    { name: string; hp: { current: number; max: number } } | undefined
-  >;
+  characterNamesByParticipant: Record<string, MapCharacterSummary | undefined>;
   currentTurnCombatantId: string | null;
   currentTurnParticipantId: string | null;
   /** Feet of movement the acting token has left, or null when not moving. */
@@ -526,6 +524,12 @@ export function TacticalMap(props: TacticalMapProps) {
                 isSelected:
                   cell.x === props.selectedCell.x &&
                   cell.y === props.selectedCell.y,
+                cellName: t('runtime.map.cursor', {
+                  x: String(cell.x),
+                  y: String(cell.y),
+                }),
+                describeConditions: (conditions) =>
+                  localizeConditionList(conditions, t),
                 labels: {
                   movementTarget: t('runtime.board.badge.move'),
                   selected: t('runtime.board.badge.selected'),
@@ -614,56 +618,3 @@ export function TacticalMap(props: TacticalMapProps) {
 
 const mapControlClassName =
   'flex h-7 min-w-7 items-center justify-center rounded-lg border border-amber-400/25 bg-black/40 text-xs font-black text-amber-100 transition hover:border-amber-200 hover:bg-amber-300/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-200';
-
-function buildCellAriaLabel(params: {
-  cell: ScenePosition;
-  decor: MapDecor[];
-  isSelected: boolean;
-  labels: {
-    movementTarget: string;
-    selected: string;
-    target: string;
-    turn: string;
-  };
-  reachableCellKeys: ReadonlySet<string>;
-  tokens: MapToken[];
-}): string {
-  const parts: string[] = [`Cell ${params.cell.x}, ${params.cell.y}`];
-  const token = params.tokens.find(
-    (candidate) =>
-      candidate.position.x === params.cell.x &&
-      candidate.position.y === params.cell.y,
-  );
-
-  if (token) {
-    parts.push(token.name);
-
-    if (token.isCurrentTurn) {
-      parts.push(params.labels.turn);
-    }
-
-    if (token.isTarget) {
-      parts.push(params.labels.target);
-    }
-  }
-
-  const decorItem = params.decor.find(
-    (candidate) =>
-      candidate.position.x === params.cell.x &&
-      candidate.position.y === params.cell.y,
-  );
-
-  if (decorItem) {
-    parts.push(decorItem.name);
-  }
-
-  if (params.isSelected) {
-    parts.push(params.labels.selected);
-  }
-
-  if (params.reachableCellKeys.has(toCellKey(params.cell))) {
-    parts.push(params.labels.movementTarget);
-  }
-
-  return parts.join(', ');
-}

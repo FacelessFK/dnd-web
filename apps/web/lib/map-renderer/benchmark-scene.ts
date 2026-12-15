@@ -27,6 +27,16 @@ export type BenchmarkScene = {
 
 const ROOM = 12;
 const KINDS: MapTokenKind[] = ['player', 'ally', 'monster', 'npc'];
+/** A spread of condition sets, so condition effects are part of the load. */
+const BENCHMARK_CONDITIONS: ReadonlyArray<readonly string[]> = [
+  [],
+  ['poisoned'],
+  [],
+  ['prone', 'frightened'],
+  [],
+  ['invisible'],
+  ['stunned', 'restrained', 'blinded'],
+];
 
 function tileFor(
   x: number,
@@ -134,16 +144,30 @@ export function buildBenchmarkScene(
     const y = Math.floor(hashCell(index, 4, 91) * height);
 
     if (walkable(x, y)) {
+      const kind = (['object', 'terrain', 'spawn', 'transition'] as const)[
+        index % 4
+      ]!;
+
       decor.push({
-        blocksVision: false,
+        // Every other door is shut, so both door states are on the map.
+        blocksVision: kind === 'transition' && index % 8 === 3,
         footprint: { height: 1, width: 1 },
         hidden: index % 9 === 0,
         id: `decor-${index}`,
-        kind: (['object', 'terrain', 'spawn', 'transition'] as const)[
-          index % 4
-        ]!,
+        kind,
+        // A torch on every fifth prop exercises the light layer.
+        light:
+          kind === 'object' && index % 5 === 0
+            ? { brightRadius: 2, dimRadius: 4 }
+            : null,
         name: `Prop ${index}`,
         position: { x, y },
+        transitionKind:
+          kind === 'transition'
+            ? (['door', 'stairs', 'portal', 'gate', 'other'] as const)[
+                Math.floor(index / 4) % 5
+              ]!
+            : null,
       });
     }
   }
@@ -172,6 +196,7 @@ export function buildBenchmarkScene(
     const max = 20 + (n % 5) * 10;
 
     tokens.push({
+      conditions: BENCHMARK_CONDITIONS[n % BENCHMARK_CONDITIONS.length]!,
       defeated: false,
       entityId: null,
       footprint: { height: 1, width: 1 },

@@ -74,12 +74,16 @@ export function MapBenchmark() {
     });
     const viewport = { height: host.clientHeight, width: host.clientWidth };
     const grid = scene.grid;
+    // `?center=7,69` pins the touring camera to one cell, to look at it.
+    const center = params.get('center')?.split(',').map(Number) ?? null;
     const tour = (scale: number) => (elapsed: number) =>
       clampCamera(
         {
           centerX:
+            center?.[0] ??
             grid.width / 2 + Math.sin(elapsed / 1900) * grid.width * 0.35,
           centerY:
+            center?.[1] ??
             grid.height / 2 + Math.cos(elapsed / 2300) * grid.height * 0.35,
           scale,
         },
@@ -87,11 +91,16 @@ export function MapBenchmark() {
         viewport,
       );
     // Whole-map last, so the final frame - and any screenshot - shows it all.
-    const phases: Phase[] = [
+    const allPhases: Phase[] = [
       { camera: tour(48), name: 'pan-48px' },
       { camera: tour(120), name: 'close-120px' },
       { camera: () => createFitCamera(grid, viewport), name: 'whole-map' },
     ];
+    // `?phases=close-120px` runs a subset - handy for capturing one view.
+    const only = params.get('phases')?.split(',') ?? null;
+    const phases = only
+      ? allPhases.filter((phase) => only.includes(phase.name))
+      : allPhases;
 
     let cancelled = false;
     let renderer: MapRenderer | null = null;

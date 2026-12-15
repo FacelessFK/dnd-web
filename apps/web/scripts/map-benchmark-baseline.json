@@ -1,5 +1,5 @@
 {
-  "capturedAt": "2026-12-15T09:25:47.238Z",
+  "capturedAt": "2026-12-15T15:15:05.536Z",
   "mode": {
     "headed": false,
     "nextMode": "dev",
@@ -15,30 +15,30 @@
       "phases": [
         {
           "phase": "pan-48px",
-          "avgFps": 160.2,
-          "frames": 1282,
-          "maxMs": 29.2,
-          "p50Ms": 6.1,
-          "p95Ms": 11.2,
+          "avgFps": 181.98,
+          "frames": 1457,
+          "maxMs": 32.4,
+          "p50Ms": 5.3,
+          "p95Ms": 9.4,
           "slowFrameShare": 0
         },
         {
           "phase": "close-120px",
-          "avgFps": 190.76,
-          "frames": 1528,
-          "maxMs": 26.1,
-          "p50Ms": 5.2,
-          "p95Ms": 9.1,
+          "avgFps": 198.1,
+          "frames": 1586,
+          "maxMs": 39.5,
+          "p50Ms": 4.9,
+          "p95Ms": 7.9,
           "slowFrameShare": 0
         },
         {
           "phase": "whole-map",
-          "avgFps": 193.92,
-          "frames": 1552,
-          "maxMs": 22.7,
-          "p50Ms": 5,
-          "p95Ms": 8.1,
-          "slowFrameShare": 0
+          "avgFps": 199.2,
+          "frames": 1594,
+          "maxMs": 32.3,
+          "p50Ms": 4.6,
+          "p95Ms": 8,
+          "slowFrameShare": 0.01
         }
       ],
       "renderer": "pixi",
@@ -55,29 +55,29 @@
       "phases": [
         {
           "phase": "pan-48px",
-          "avgFps": 193.81,
-          "frames": 1552,
-          "maxMs": 22.5,
-          "p50Ms": 5.1,
-          "p95Ms": 8.9,
+          "avgFps": 203.27,
+          "frames": 1627,
+          "maxMs": 28.5,
+          "p50Ms": 4.7,
+          "p95Ms": 7.7,
           "slowFrameShare": 0
         },
         {
           "phase": "close-120px",
-          "avgFps": 216.23,
-          "frames": 1731,
-          "maxMs": 16.3,
-          "p50Ms": 4.5,
-          "p95Ms": 7.9,
+          "avgFps": 224.15,
+          "frames": 1794,
+          "maxMs": 14.8,
+          "p50Ms": 4.4,
+          "p95Ms": 6.9,
           "slowFrameShare": 0
         },
         {
           "phase": "whole-map",
-          "avgFps": 200.04,
-          "frames": 1601,
-          "maxMs": 24.6,
-          "p50Ms": 5,
-          "p95Ms": 8.3,
+          "avgFps": 207.32,
+          "frames": 1659,
+          "maxMs": 24.3,
+          "p50Ms": 4.7,
+          "p95Ms": 7.3,
           "slowFrameShare": 0
         }
       ],
@@ -95,30 +95,30 @@
       "phases": [
         {
           "phase": "pan-48px",
-          "avgFps": 81.59,
-          "frames": 654,
-          "maxMs": 44,
-          "p50Ms": 7.9,
-          "p95Ms": 24.6,
-          "slowFrameShare": 0.31
+          "avgFps": 107.5,
+          "frames": 861,
+          "maxMs": 40.3,
+          "p50Ms": 5,
+          "p95Ms": 22.4,
+          "slowFrameShare": 0.23
         },
         {
           "phase": "close-120px",
-          "avgFps": 319.57,
-          "frames": 2558,
-          "maxMs": 38.4,
-          "p50Ms": 2.5,
-          "p95Ms": 7.1,
-          "slowFrameShare": 0.01
+          "avgFps": 454.27,
+          "frames": 3641,
+          "maxMs": 23.4,
+          "p50Ms": 1.7,
+          "p95Ms": 3.2,
+          "slowFrameShare": 0
         },
         {
           "phase": "whole-map",
-          "avgFps": 22.02,
-          "frames": 178,
-          "maxMs": 134,
-          "p50Ms": 46.8,
-          "p95Ms": 78.3,
-          "slowFrameShare": 0.85
+          "avgFps": 28.59,
+          "frames": 229,
+          "maxMs": 102.5,
+          "p50Ms": 32.9,
+          "p95Ms": 66.5,
+          "slowFrameShare": 0.73
         }
       ],
       "renderer": "canvas2d",

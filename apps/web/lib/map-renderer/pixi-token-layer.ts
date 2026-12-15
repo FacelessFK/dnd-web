@@ -11,6 +11,10 @@ import {
   getTokenPalette,
   type MapToken,
 } from '../tactical-map-render';
+import {
+  getTokenConditionEffects,
+  type TokenConditionEffects,
+} from './entity-visuals';
 import type { MapTextures } from './pixi-textures';
 import { TILE_PX } from './tile-painter';
 import {
@@ -39,6 +43,9 @@ type TokenView = {
   body: Sprite;
   rings: Graphics;
   label: Text;
+  aura: Graphics;
+  pips: Graphics;
+  effects: TokenConditionEffects;
 };
 
 type FloatingView = {
@@ -69,6 +76,7 @@ function signatureOf(token: MapToken): string {
     token.defeated,
     token.isCurrentTurn,
     token.isTarget,
+    token.conditions.join(','),
   ].join('|');
 }
 
@@ -175,14 +183,36 @@ export class PixiTokenLayer {
         view.turnRing.scale.set(1 + pulse * 0.05);
       }
 
+      // Incapacitated creatures are drained of colour; petrified ones turn to
+      // stone. A hit flash still shows through either.
+      const baseTint = view.effects.petrified
+        ? 0xa8a196
+        : view.effects.desaturated
+          ? 0x8c8c94
+          : 0xffffff;
+
       view.body.tint =
         hit > 0
           ? lerpColor(
-              0xffffff,
+              baseTint,
               view.hitKind === 'heal' ? 0x7dffb0 : 0xff5a4a,
               hit,
             )
-          : 0xffffff;
+          : baseTint;
+
+      if (view.effects.aura !== null) {
+        const breath = 1 + Math.sin(now * 0.003 + centerX * 0.01) * 0.06;
+
+        view.aura.scale.set(breath);
+        view.aura.alpha = 0.7 + Math.sin(now * 0.003) * 0.3;
+      }
+
+      if (view.effects.alpha < 1 && !view.token.defeated) {
+        // Invisible: a faint shimmer rather than a hard cut-out, so the GM
+        // and the creature's own player can still find it.
+        view.root.alpha =
+          view.effects.alpha + Math.sin(now * 0.006 + centerY * 0.01) * 0.1;
+      }
     }
 
     this.floating = this.floating.filter((item) => {
@@ -213,6 +243,8 @@ export class PixiTokenLayer {
     const turnRing = new Graphics();
     const body = new Sprite(this.textures.token(token.kind));
     const rings = new Graphics();
+    const aura = new Graphics();
+    const pips = new Graphics();
     const label = new Text({
       style: {
         fill: 0xf6efe4,
@@ -227,13 +259,16 @@ export class PixiTokenLayer {
     body.anchor.set(0.5);
     label.anchor.set(0.5);
     label.resolution = 2;
-    root.addChild(shadow, turnRing, body, rings, label);
+    root.addChild(shadow, aura, turnRing, body, rings, label, pips);
     this.root.addChild(root);
 
     const view: TokenView = {
+      aura,
       body,
+      effects: getTokenConditionEffects(token.conditions),
       label,
       motion: retargetTokenMotion(undefined, token.position, now),
+      pips,
       rings,
       root,
       shadow,
@@ -250,10 +285,51 @@ export class PixiTokenLayer {
     const palette = getTokenPalette(token.kind);
     const radius = radiusOf(token);
 
+    const effects = getTokenConditionEffects(token.conditions);
+
+    view.effects = effects;
     view.body.texture = this.textures.token(token.kind);
     view.body.width = radius * 2;
-    view.body.height = radius * 2;
-    view.root.alpha = token.defeated ? 0.45 : 1;
+    // Prone: the figure lies down - squashed and tipped over.
+    view.body.height = radius * 2 * (effects.prone ? 0.62 : 1);
+    view.body.rotation = effects.prone ? -0.45 : 0;
+    view.root.alpha = (token.defeated ? 0.45 : 1) * effects.alpha;
+
+    view.aura.clear();
+
+    if (effects.aura !== null && !token.defeated) {
+      view.aura
+        .circle(0, 0, radius * 1.32)
+        .fill({ alpha: 0.28, color: effects.aura })
+        .circle(0, 0, radius * 1.32)
+        .stroke({ alpha: 0.6, color: effects.aura, width: TILE_PX * 0.025 });
+    }
+
+    // Condition pips ride an arc above the token: one colour per condition,
+    // plus a white pip when there are more than fit. The names themselves are
+    // in the panels and the cell's accessible label, in the reader's language.
+    view.pips.clear();
+
+    const pipColors = [
+      ...effects.pips,
+      ...(effects.overflow > 0 ? [0xffffff] : []),
+    ];
+    const pipRadius = TILE_PX * 0.07;
+
+    pipColors.forEach((color, index) => {
+      const spread = (pipColors.length - 1) / 2;
+      const angle = -Math.PI / 2 + (index - spread) * 0.42;
+      const distance = radius + TILE_PX * 0.13;
+
+      view.pips
+        .circle(
+          Math.cos(angle) * distance,
+          Math.sin(angle) * distance,
+          pipRadius,
+        )
+        .fill({ color })
+        .stroke({ color: 0x120e0a, width: TILE_PX * 0.02 });
+    });
 
     view.shadow
       .clear()

@@ -47,6 +47,7 @@ import {
 import type { RuntimeLogEntry } from './runtime-hud-diagnostics';
 import type { RuntimePlayerModel } from './runtime-hud-player-model';
 import type { RuntimeScene, RuntimeSceneEntity } from './runtime-scene-view';
+import type { MapCharacterSummary } from './tactical-map-render';
 
 /** The default board the map falls back to before a scene is loaded. */
 const fallbackGrid = { cellSizeFeet: 5, height: 8, width: 8 };
@@ -379,14 +380,8 @@ function findStreamEvent<T>(
  */
 function buildMapCharacterSummaries(
   charactersByParticipant: Record<string, CharacterResource | undefined>,
-): Record<
-  string,
-  { name: string; hp: { current: number; max: number } } | undefined
-> {
-  const summaries: Record<
-    string,
-    { name: string; hp: { current: number; max: number } } | undefined
-  > = {};
+): Record<string, MapCharacterSummary | undefined> {
+  const summaries: Record<string, MapCharacterSummary | undefined> = {};
 
   for (const [participantId, resource] of Object.entries(
     charactersByParticipant,
@@ -396,6 +391,7 @@ function buildMapCharacterSummaries(
     }
 
     summaries[participantId] = {
+      conditions: [...resource.overlay.activeConditions],
       hp: {
         current: resource.character.hp.current,
         max: resource.character.hp.max,

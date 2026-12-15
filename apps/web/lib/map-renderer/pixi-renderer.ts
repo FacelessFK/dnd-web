@@ -6,10 +6,11 @@
  * draws comes from the frame - it holds no game state of its own beyond the
  * presentation state needed to animate between two frames.
  */
-import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
+import { Application, Container, Graphics, Sprite } from 'pixi.js';
 
 import type { MapDecor } from '../tactical-map-render';
 import type { MapRenderer, MapRenderFrame } from './frame';
+import { PixiDecorLayer } from './pixi-decor-layer';
 import { createMapTextures, type MapTextures } from './pixi-textures';
 import { PixiTerrainLayer } from './pixi-terrain-layer';
 import { PixiTokenLayer } from './pixi-token-layer';
@@ -18,16 +19,6 @@ import { TILE_PX } from './tile-painter';
 const BACKDROP = 0x050405;
 const SELECTION = 0xffd67a;
 const RANGE = 0x5eead4;
-
-const decorPalette: Record<
-  MapDecor['kind'],
-  { fill: number; stroke: number; glyph: string }
-> = {
-  object: { fill: 0x78542c, glyph: '▩', stroke: 0xc9975a },
-  spawn: { fill: 0x265c80, glyph: '✦', stroke: 0x6cc4f5 },
-  terrain: { fill: 0x385c38, glyph: '❋', stroke: 0x7fbe72 },
-  transition: { fill: 0x5c3884, glyph: '⌘', stroke: 0xc69cf5 },
-};
 
 export async function createPixiMapRenderer(
   host: HTMLElement,
@@ -71,7 +62,7 @@ export async function createPixiMapRenderer(
   const tokens = new PixiTokenLayer(textures);
   const lights = new Container();
   const range = new Graphics();
-  const decor = new Container();
+  const decor = new PixiDecorLayer(textures.light);
   const highlights = new Graphics();
   const turnLight = new Sprite(textures.light);
   const vignette = new Sprite(textures.vignette);
@@ -81,7 +72,7 @@ export async function createPixiMapRenderer(
   turnLight.tint = 0xffb060;
   turnLight.width = TILE_PX * 11;
   turnLight.height = TILE_PX * 11;
-  lights.addChild(terrain.glow, turnLight);
+  lights.addChild(terrain.glow, decor.lights, turnLight);
 
   world.addChild(
     terrain.ground,
@@ -90,7 +81,7 @@ export async function createPixiMapRenderer(
     terrain.gridLines,
     terrain.frame,
     range,
-    decor,
+    decor.root,
     highlights,
     tokens.root,
     tokens.effects,
@@ -137,7 +128,7 @@ export async function createPixiMapRenderer(
     ) {
       builtDecor = next.decor;
       builtSelectedEntity = next.selectedSceneEntityId;
-      drawDecor(decor, next.decor, next.selectedSceneEntityId);
+      decor.sync(next.decor, next.selectedSceneEntityId, now);
     }
 
     if (next.reachableCellKeys !== builtRange) {
@@ -165,6 +156,7 @@ export async function createPixiMapRenderer(
     const now = performance.now();
 
     terrain.tick(now, frame.camera.scale);
+    decor.tick(now);
     tokens.tick(now);
     range.alpha = 0.75 + Math.sin(now * 0.003) * 0.25;
 
@@ -191,6 +183,7 @@ export async function createPixiMapRenderer(
     },
     destroy() {
       terrain.destroy();
+      decor.destroy();
       tokens.destroy();
       app.destroy({ removeView: true }, { children: true });
       textures.destroy();
@@ -241,52 +234,6 @@ function drawRange(graphics: Graphics, keys: ReadonlySet<string>): void {
   }
 
   graphics.stroke({ alpha: 0.6, color: RANGE, width: TILE_PX * 0.035 });
-}
-
-function drawDecor(
-  container: Container,
-  items: MapDecor[],
-  selectedId: string,
-): void {
-  container.removeChildren().forEach((child) => child.destroy());
-
-  for (const item of items) {
-    const palette = decorPalette[item.kind];
-    const inset = TILE_PX * 0.1;
-    const left = item.position.x * TILE_PX + inset;
-    const top = item.position.y * TILE_PX + inset;
-    const width = item.footprint.width * TILE_PX - inset * 2;
-    const height = item.footprint.height * TILE_PX - inset * 2;
-    const isSelected = item.id === selectedId;
-    const shape = new Graphics()
-      .roundRect(left, top, width, height, TILE_PX * 0.16)
-      .fill({ alpha: 0.85, color: palette.fill })
-      .stroke({
-        color: isSelected ? SELECTION : palette.stroke,
-        width: TILE_PX * (isSelected ? 0.06 : 0.03),
-      });
-    const glyph = new Text({
-      style: {
-        fill: palette.stroke,
-        fontFamily: 'ui-sans-serif, system-ui, sans-serif',
-        fontSize: TILE_PX * 0.42,
-      },
-      text: palette.glyph,
-    });
-
-    glyph.anchor.set(0.5);
-    glyph.resolution = 2;
-    glyph.position.set(left + width / 2, top + height / 2);
-
-    if (item.hidden) {
-      // A GM-only view of a concealed prop: drawn ghosted, never for players
-      // (a player's payload does not contain it at all).
-      shape.alpha = 0.55;
-      glyph.alpha = 0.65;
-    }
-
-    container.addChild(shape, glyph);
-  }
 }
 
 function drawHighlights(graphics: Graphics, frame: MapRenderFrame): void {

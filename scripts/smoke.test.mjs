@@ -530,7 +530,7 @@ const legacyOversizedComponents = [
     // whole reason M2 was told not to replace the renderer.
     allowedInGameMasterGraph: true,
     allowedInPlayerGraph: true,
-    maxLines: 669,
+    maxLines: 620,
     owner: 'M4',
     path: 'apps/web/app/runtime/tactical-map.tsx',
     reason:

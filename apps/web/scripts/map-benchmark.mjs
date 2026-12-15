@@ -5,6 +5,8 @@
 //   node apps/web/scripts/map-benchmark.mjs [--seconds 6] [--out FILE]
 //                                           [--uncapped] [--headed]
 //                                           [--only LABEL] [--screenshots DIR]
+//                                           [--phases pan-48px,close-120px,whole-map]
+//                                           [--center X,Y]
 //
 // --uncapped lifts the vsync cap so the numbers show headroom above 60 fps
 // rather than flat-lining at the display rate. The GPU Chrome actually used is
@@ -44,6 +46,8 @@ const runs = [
 
 const only = readFlag('--only');
 const screenshotDir = readFlag('--screenshots');
+const phasesFlag = readFlag('--phases');
+const centerFlag = readFlag('--center');
 
 function readFlag(name) {
   const index = args.indexOf(name);
@@ -132,7 +136,7 @@ async function main() {
   for (const run of runs.filter((entry) => !only || entry.label === only)) {
     console.log(`[map-benchmark] measuring ${run.label}`);
     await page.send('Page.navigate', {
-      url: `${pageUrl}?${run.query}&seconds=${seconds}`,
+      url: `${pageUrl}?${run.query}&seconds=${seconds}${phasesFlag ? `&phases=${phasesFlag}` : ''}${centerFlag ? `&center=${centerFlag}` : ''}`,
     });
     await delay(1500);
 
