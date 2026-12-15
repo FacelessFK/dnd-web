@@ -14,23 +14,23 @@ Ordering principles:
 
 ## Status summary
 
-| Milestone                      | State    |
-| ------------------------------ | -------- |
-| M0 — Foundation repair         | Complete |
-| M1 — First playable table      | Complete |
-| M2 — Game HUD                  | Complete |
-| M3 — Fog of war and lighting   | Next     |
-| M4 — Renderer quality          | Planned  |
-| M5 — Map builder completion    | Planned  |
-| M6 — Character foundations     | Planned  |
-| M7 — Combat breadth            | Planned  |
-| M8 — Spellcasting architecture | Planned  |
-| M9 — Equipment and resources   | Planned  |
-| M10 — Progression              | Planned  |
-| M11 — Campaigns                | Planned  |
-| M12 — Content packs            | Planned  |
-| M13 — Polish                   | Planned  |
-| M14 — Production               | Planned  |
+| Milestone                      | State       |
+| ------------------------------ | ----------- |
+| M0 — Foundation repair         | Complete    |
+| M1 — First playable table      | Complete    |
+| M2 — Game HUD                  | Complete    |
+| M3 — Fog of war and lighting   | Next        |
+| M4 — Renderer quality          | In progress |
+| M5 — Map builder completion    | Planned     |
+| M6 — Character foundations     | Planned     |
+| M7 — Combat breadth            | Planned     |
+| M8 — Spellcasting architecture | Planned     |
+| M9 — Equipment and resources   | Planned     |
+| M10 — Progression              | Planned     |
+| M11 — Campaigns                | Planned     |
+| M12 — Content packs            | Planned     |
+| M13 — Polish                   | Planned     |
+| M14 — Production               | Planned     |
 
 ---
 
@@ -332,6 +332,48 @@ script with a recorded baseline; visual capture diffs.
 **Dependencies.** M2. Informed by M3.
 
 **Excludes.** 3D. Isometric-only commitment — projection stays a camera mode.
+
+**Decision, on evidence: the Canvas 2D renderer cannot reach the bar; PixiJS
+replaces it behind the seam.** `TacticalMap` now hands a `MapRenderFrame` to a
+`MapRenderer` (`apps/web/lib/map-renderer/`). It keeps state, input, camera
+maths and the accessibility overlay; the renderer owns pixels and animation.
+WebGL is the default, Canvas 2D is the automatic fallback when WebGL cannot
+start, and `?renderer=canvas` forces it for comparison. `packages/protocol`
+is untouched.
+
+`corepack pnpm --filter @dnd/web bench:map` drives `/dev/map-benchmark` (served
+by `next dev`; a production build serves it only with `ENABLE_MAP_BENCHMARK=1`)
+on a deterministic 100×100 map with 50 tokens that walk and take damage, in a
+GPU-enabled Chrome at 1600×900, and records which GPU it actually got. The
+baseline is `apps/web/scripts/map-benchmark-baseline.json`, measured with the
+vsync cap lifted so it shows headroom rather than flat-lining at 60:
+
+| renderer                | pan, 48px cells  | close, 120px | whole map        |
+| ----------------------- | ---------------- | ------------ | ---------------- |
+| PixiJS                  | 160 fps          | 191 fps      | 194 fps          |
+| PixiJS, player fog r=30 | 194 fps          | 216 fps      | 200 fps          |
+| Canvas 2D               | 82 fps, 31% slow | 320 fps      | 22 fps, 85% slow |
+
+"Slow" is the share of frames over 20 ms. PixiJS had no slow frames in any
+phase; its p95 frame time stays under 12 ms. Capped at 60 Hz, PixiJS holds
+60 fps in every phase while Canvas 2D drops to 39 fps panning and 19 fps on the
+whole map. Machine: Intel UHD Graphics 620 through ANGLE/Mesa - a modest laptop
+GPU, which is the PRD §17 target. Two fixes the benchmark found are in the
+renderer: static terrain is a PixiJS render group (panning had re-walked all
+~10,000 tile sprites every frame: 61 fps uncapped before, 160+ after), and the
+fog blur works on a fixed screen-sized area (left to its own bounds it
+reallocated textures on every pan, causing 100 ms+ spikes).
+
+**Landed in this wave.** Tileable procedural terrain baked into GPU atlases,
+animated water and lava with lava glow, raised walls with cast shadows, fog
+with softened edges that stays opaque inside (unknown cells are never drawn,
+so there is nothing under the blur), tokens that glide between cells with a
+step arc, hit and heal flashes with floating numbers, a light on the acting
+token, and a vignette. Motion and effect maths are pure and unit tested.
+
+**Still open in M4.** Painted art to replace the procedural tiles; door, trap
+and condition animations; visual capture diffs. The procedural tiles are a
+stand-in, not the visual identity.
 
 ---
 

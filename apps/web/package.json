@@ -19,7 +19,8 @@
     "test:smoke:m1-db-browser-restart": "node scripts/m1-db-browser-restart-smoke.mjs",
     "test:preflight:intent-terminality": "node scripts/m2-intent-terminality-preflight.mjs",
     "test:smoke:m2-game-hud": "node scripts/m2-game-hud-acceptance.mjs",
-    "test:smoke:m3-fog": "node scripts/m3-fog-projection-smoke.mjs"
+    "test:smoke:m3-fog": "node scripts/m3-fog-projection-smoke.mjs",
+    "bench:map": "node scripts/map-benchmark.mjs"
   },
   "dependencies": {
     "@dnd/protocol": "workspace:*",

@@ -96,6 +96,10 @@ export async function createPixiMapRenderer(
     tokens.effects,
   );
   app.stage.addChild(world, vignette);
+  // The fog blur works on a fixed, screen-sized region. Left to measure its
+  // own bounds, its working textures would be resized - and reallocated - on
+  // every pan, which showed up as 100ms+ frame spikes in the benchmark.
+  terrain.fog.filterArea = app.screen;
 
   let frame: MapRenderFrame | null = null;
   let builtTerrain: MapRenderFrame['terrain'] | null = null;

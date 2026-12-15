@@ -1,0 +1,130 @@
+{
+  "capturedAt": "2026-12-15T09:25:47.238Z",
+  "mode": {
+    "headed": false,
+    "nextMode": "dev",
+    "uncapped": true
+  },
+  "results": [
+    {
+      "label": "pixi",
+      "devicePixelRatio": 1,
+      "fogRadius": null,
+      "gpu": "ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL ES 3.2)",
+      "map": "100x100",
+      "phases": [
+        {
+          "phase": "pan-48px",
+          "avgFps": 160.2,
+          "frames": 1282,
+          "maxMs": 29.2,
+          "p50Ms": 6.1,
+          "p95Ms": 11.2,
+          "slowFrameShare": 0
+        },
+        {
+          "phase": "close-120px",
+          "avgFps": 190.76,
+          "frames": 1528,
+          "maxMs": 26.1,
+          "p50Ms": 5.2,
+          "p95Ms": 9.1,
+          "slowFrameShare": 0
+        },
+        {
+          "phase": "whole-map",
+          "avgFps": 193.92,
+          "frames": 1552,
+          "maxMs": 22.7,
+          "p50Ms": 5,
+          "p95Ms": 8.1,
+          "slowFrameShare": 0
+        }
+      ],
+      "renderer": "pixi",
+      "tokens": 50,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "viewport": "1600x900"
+    },
+    {
+      "label": "pixi-fog30",
+      "devicePixelRatio": 1,
+      "fogRadius": 30,
+      "gpu": "ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL ES 3.2)",
+      "map": "100x100",
+      "phases": [
+        {
+          "phase": "pan-48px",
+          "avgFps": 193.81,
+          "frames": 1552,
+          "maxMs": 22.5,
+          "p50Ms": 5.1,
+          "p95Ms": 8.9,
+          "slowFrameShare": 0
+        },
+        {
+          "phase": "close-120px",
+          "avgFps": 216.23,
+          "frames": 1731,
+          "maxMs": 16.3,
+          "p50Ms": 4.5,
+          "p95Ms": 7.9,
+          "slowFrameShare": 0
+        },
+        {
+          "phase": "whole-map",
+          "avgFps": 200.04,
+          "frames": 1601,
+          "maxMs": 24.6,
+          "p50Ms": 5,
+          "p95Ms": 8.3,
+          "slowFrameShare": 0
+        }
+      ],
+      "renderer": "pixi",
+      "tokens": 50,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "viewport": "1600x900"
+    },
+    {
+      "label": "canvas2d",
+      "devicePixelRatio": 1,
+      "fogRadius": null,
+      "gpu": "ANGLE (Intel, Mesa Intel(R) UHD Graphics 620 (KBL GT2), OpenGL ES 3.2)",
+      "map": "100x100",
+      "phases": [
+        {
+          "phase": "pan-48px",
+          "avgFps": 81.59,
+          "frames": 654,
+          "maxMs": 44,
+          "p50Ms": 7.9,
+          "p95Ms": 24.6,
+          "slowFrameShare": 0.31
+        },
+        {
+          "phase": "close-120px",
+          "avgFps": 319.57,
+          "frames": 2558,
+          "maxMs": 38.4,
+          "p50Ms": 2.5,
+          "p95Ms": 7.1,
+          "slowFrameShare": 0.01
+        },
+        {
+          "phase": "whole-map",
+          "avgFps": 22.02,
+          "frames": 178,
+          "maxMs": 134,
+          "p50Ms": 46.8,
+          "p95Ms": 78.3,
+          "slowFrameShare": 0.85
+        }
+      ],
+      "renderer": "canvas2d",
+      "tokens": 50,
+      "userAgent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/159.0.0.0 Safari/537.36",
+      "viewport": "1600x900"
+    }
+  ]
+}

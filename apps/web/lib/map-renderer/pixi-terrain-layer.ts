@@ -47,6 +47,12 @@ export class PixiTerrainLayer {
   constructor(private readonly textures: MapTextures) {
     this.ground.addChild(this.floors, this.liquids, this.shadows, this.faces);
     this.glow.blendMode = 'add';
+    // Render groups keep their children's draw instructions and transforms on
+    // the GPU: panning moves one group transform instead of re-walking every
+    // tile sprite each frame. Only sprites that change (liquid frames, glow
+    // flicker) are re-uploaded.
+    this.ground.enableRenderGroup();
+    this.glow.enableRenderGroup();
     // Blur only softens the boundary between known and unknown cells. The
     // interior of a fogged region stays fully opaque, and nothing is drawn
     // beneath an unknown cell for the blur to reveal.
