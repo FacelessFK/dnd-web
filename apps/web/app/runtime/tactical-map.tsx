@@ -46,6 +46,8 @@ import {
 } from '../../lib/tactical-map-render';
 
 export type TacticalMapProps = {
+  /** Fill the parent (game view) instead of using the inline board height. */
+  fill?: boolean;
   activeScene: ActiveSceneState | null;
   characterNamesByParticipant: Record<
     string,
@@ -577,9 +579,13 @@ export function TacticalMap(props: TacticalMapProps) {
     : '100%';
 
   return (
-    <div className="grid gap-3">
+    <div className={props.fill ? 'h-full' : 'grid gap-3'}>
       <div
-        className="relative h-[clamp(360px,58vh,720px)] w-full touch-none overflow-hidden rounded-3xl border border-amber-500/25 bg-[#0a0806] shadow-[inset_0_2px_40px_rgba(0,0,0,0.9)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
+        className={`relative w-full touch-none overflow-hidden bg-[#0a0806] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300 ${
+          props.fill
+            ? 'h-full'
+            : 'h-[clamp(360px,58vh,720px)] rounded-3xl border border-amber-500/25 shadow-[inset_0_2px_40px_rgba(0,0,0,0.9)]'
+        }`}
         data-tactical-map
         data-board-renderer={activeRenderer}
         onKeyDown={handleKeyDown}
@@ -643,7 +649,9 @@ export function TacticalMap(props: TacticalMapProps) {
           ))}
         </div>
 
-        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-3 p-3">
+        <div
+          className={`pointer-events-none absolute inset-x-0 flex items-start justify-between gap-3 p-3 ${props.fill ? 'top-16' : 'top-0'}`}
+        >
           <div className="rounded-xl border border-amber-500/20 bg-black/60 px-3 py-1.5 backdrop-blur-sm">
             <p className="text-[11px] font-black uppercase tracking-wider text-amber-200/90">
               {props.scene?.name ?? t('runtime.map.noScene')}
@@ -690,7 +698,9 @@ export function TacticalMap(props: TacticalMapProps) {
           </div>
         </div>
 
-        <div className="pointer-events-none absolute bottom-0 left-0 p-3">
+        <div
+          className={`pointer-events-none absolute left-0 p-3 ${props.fill ? 'bottom-24' : 'bottom-0'}`}
+        >
           <p className="rounded-lg border border-amber-500/15 bg-black/60 px-2.5 py-1 text-[11px] text-amber-100/60 backdrop-blur-sm">
             {hoveredCell
               ? t('runtime.map.cursor', {

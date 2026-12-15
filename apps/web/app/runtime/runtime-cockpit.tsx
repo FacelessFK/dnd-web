@@ -144,6 +144,7 @@ import {
   type StoredCockpitState,
 } from '../../lib/runtime-cockpit-helpers';
 import { useSessionStream } from '../../lib/use-session-stream';
+import { GameStage } from './game-stage';
 import { TacticalMap } from './tactical-map';
 
 type SimpleEncounterCommandType =
@@ -768,6 +769,14 @@ export function RuntimeCockpit() {
   const [selectedTargetCombatantId, setSelectedTargetCombatantId] =
     useState('');
   const [selectedCell, setSelectedCell] = useState<Cell>({ x: 0, y: 0 });
+  const [gameView, setGameView] = useState(false);
+  const [gameDrawerOpen, setGameDrawerOpen] = useState(false);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') === 'game') {
+      setGameView(true);
+    }
+  }, []);
   const [selectedCombatantId, setSelectedCombatantId] = useState('');
   const [hpDraft, setHpDraft] = useState('1');
   const [combatantHpDraft, setCombatantHpDraft] = useState('8');
@@ -4624,110 +4633,165 @@ export function RuntimeCockpit() {
 
         <section className="grid gap-5 xl:grid-cols-[minmax(0,1.35fr)_420px]">
           <div className="grid content-start gap-5">
-            <Panel
-              description={t('runtime.grid.description', {
-                scene: activeSceneLabel,
-              })}
-              eyebrow={
-                mode === 'dm'
-                  ? t('runtime.grid.dmEyebrow')
-                  : t('runtime.grid.playerEyebrow')
-              }
-              title={t('runtime.grid.title')}
-              tone={mode}
-            >
-              <CurrentTurnRail summary={currentTurnRailSummary} t={t} />
-              <MovementFeedback summary={movementFeedbackSummary} t={t} />
-              <TacticalMap
-                activeScene={activeScene}
-                characterNamesByParticipant={mapCharacterSummaries}
-                currentTurnCombatantId={currentTurnCombatantId}
-                currentTurnParticipantId={currentTurnParticipantId}
-                mode={mode}
-                movementBudgetFeet={
-                  movementFeedbackSummary.movementRemainingFeet
-                }
-                movingParticipantId={actingParticipantId || null}
-                onSelectCell={setSelectedCell}
-                onSelectCombatant={setSelectedCombatantId}
-                onSelectParticipant={setSelectedTarget}
-                onSelectSceneEntity={selectMapSceneEntity}
-                ownParticipantId={streamParticipantId || null}
-                scene={scene}
-                selectedCell={selectedCell}
-                selectedCombatantId={selectedCombatantId}
-                selectedSceneEntityId={selectedSceneEntityId}
-                targetCombatantId={selectedTargetCombatantId}
-                targetParticipantId={selectedTarget}
-              />
-              <div className="mt-4 grid gap-3 rounded-2xl border border-amber-500/15 bg-black/20 p-3 md:grid-cols-[minmax(220px,1fr)_auto_auto_auto] md:items-end">
-                {mode === 'dm' ? (
-                  <SelectField
-                    label={t('runtime.grid.actingToken')}
-                    onChange={setSelectedActor}
-                    options={playerParticipants.map((participant) => ({
-                      label: `${participant.displayName} (${participant.id})`,
-                      value: participant.id,
-                    }))}
-                    value={selectedActor}
-                  />
-                ) : (
-                  <div className="rounded-2xl border border-sky-300/20 bg-sky-950/25 px-3 py-2 text-sm">
-                    <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-200">
-                      {t('runtime.grid.actingToken')}
-                    </p>
-                    <p className="mt-1 break-all font-semibold text-amber-50">
-                      {playerDisplayName} ({playerParticipantId})
-                    </p>
-                  </div>
-                )}
-                <NumberInput
-                  label="X"
-                  onChange={(x) =>
-                    setSelectedCell((cell) => ({
-                      ...cell,
-                      x,
-                    }))
+            {(() => {
+              const railElement = (
+                <CurrentTurnRail summary={currentTurnRailSummary} t={t} />
+              );
+              const feedbackElement = (
+                <MovementFeedback summary={movementFeedbackSummary} t={t} />
+              );
+              const mapElement = (
+                <TacticalMap
+                  fill={gameView}
+                  activeScene={activeScene}
+                  characterNamesByParticipant={mapCharacterSummaries}
+                  currentTurnCombatantId={currentTurnCombatantId}
+                  currentTurnParticipantId={currentTurnParticipantId}
+                  mode={mode}
+                  movementBudgetFeet={
+                    movementFeedbackSummary.movementRemainingFeet
                   }
-                  value={selectedCell.x}
+                  movingParticipantId={actingParticipantId || null}
+                  onSelectCell={setSelectedCell}
+                  onSelectCombatant={setSelectedCombatantId}
+                  onSelectParticipant={setSelectedTarget}
+                  onSelectSceneEntity={selectMapSceneEntity}
+                  ownParticipantId={streamParticipantId || null}
+                  scene={scene}
+                  selectedCell={selectedCell}
+                  selectedCombatantId={selectedCombatantId}
+                  selectedSceneEntityId={selectedSceneEntityId}
+                  targetCombatantId={selectedTargetCombatantId}
+                  targetParticipantId={selectedTarget}
                 />
-                <NumberInput
-                  label="Y"
-                  onChange={(y) =>
-                    setSelectedCell((cell) => ({
-                      ...cell,
-                      y,
-                    }))
-                  }
-                  value={selectedCell.y}
-                />
-                <div className="grid gap-2 sm:grid-cols-2 md:min-w-[260px]">
-                  <ActionButton
-                    disabled={Boolean(
-                      movementFeedbackSummary.moveBlockedReason,
-                    )}
-                    disabledReason={
-                      movementFeedbackSummary.moveBlockedReason ?? undefined
-                    }
-                    label={
-                      mode === 'dm'
-                        ? t('runtime.grid.moveActor')
-                        : t('runtime.grid.moveToken')
-                    }
-                    onClick={moveSelectedActor}
-                    variant="secondary"
-                  />
+              );
+              const controlsElement = (
+                <div className="mt-4 grid gap-3 rounded-2xl border border-amber-500/15 bg-black/20 p-3 md:grid-cols-[minmax(220px,1fr)_auto_auto_auto] md:items-end">
                   {mode === 'dm' ? (
-                    <ActionButton
-                      disabled={Boolean(disabledReasons.dmCharacter)}
-                      disabledReason={disabledReasons.dmCharacter ?? undefined}
-                      label={t('runtime.grid.dmReposition')}
-                      onClick={dmRepositionSelected}
+                    <SelectField
+                      label={t('runtime.grid.actingToken')}
+                      onChange={setSelectedActor}
+                      options={playerParticipants.map((participant) => ({
+                        label: `${participant.displayName} (${participant.id})`,
+                        value: participant.id,
+                      }))}
+                      value={selectedActor}
                     />
-                  ) : null}
+                  ) : (
+                    <div className="rounded-2xl border border-sky-300/20 bg-sky-950/25 px-3 py-2 text-sm">
+                      <p className="text-xs font-semibold uppercase tracking-[0.14em] text-sky-200">
+                        {t('runtime.grid.actingToken')}
+                      </p>
+                      <p className="mt-1 break-all font-semibold text-amber-50">
+                        {playerDisplayName} ({playerParticipantId})
+                      </p>
+                    </div>
+                  )}
+                  <NumberInput
+                    label="X"
+                    onChange={(x) =>
+                      setSelectedCell((cell) => ({
+                        ...cell,
+                        x,
+                      }))
+                    }
+                    value={selectedCell.x}
+                  />
+                  <NumberInput
+                    label="Y"
+                    onChange={(y) =>
+                      setSelectedCell((cell) => ({
+                        ...cell,
+                        y,
+                      }))
+                    }
+                    value={selectedCell.y}
+                  />
+                  <div className="grid gap-2 sm:grid-cols-2 md:min-w-[260px]">
+                    <ActionButton
+                      disabled={Boolean(
+                        movementFeedbackSummary.moveBlockedReason,
+                      )}
+                      disabledReason={
+                        movementFeedbackSummary.moveBlockedReason ?? undefined
+                      }
+                      label={
+                        mode === 'dm'
+                          ? t('runtime.grid.moveActor')
+                          : t('runtime.grid.moveToken')
+                      }
+                      onClick={moveSelectedActor}
+                      variant="secondary"
+                    />
+                    {mode === 'dm' ? (
+                      <ActionButton
+                        disabled={Boolean(disabledReasons.dmCharacter)}
+                        disabledReason={
+                          disabledReasons.dmCharacter ?? undefined
+                        }
+                        label={t('runtime.grid.dmReposition')}
+                        onClick={dmRepositionSelected}
+                      />
+                    ) : null}
+                  </div>
                 </div>
-              </div>
-            </Panel>
+              );
+
+              if (gameView) {
+                return (
+                  <GameStage
+                    dock={
+                      <>
+                        <div className="mb-2 max-h-24 overflow-y-auto">
+                          {feedbackElement}
+                        </div>
+                        {controlsElement}
+                      </>
+                    }
+                    drawerOpen={gameDrawerOpen}
+                    hud={railElement}
+                    labels={{
+                      drawer: t('runtime.game.panels'),
+                      exit: t('runtime.game.exit'),
+                    }}
+                    map={mapElement}
+                    onExit={() => {
+                      setGameDrawerOpen(false);
+                      setGameView(false);
+                    }}
+                    onToggleDrawer={() =>
+                      setGameDrawerOpen((current) => !current)
+                    }
+                  />
+                );
+              }
+
+              return (
+                <Panel
+                  description={t('runtime.grid.description', {
+                    scene: activeSceneLabel,
+                  })}
+                  eyebrow={
+                    mode === 'dm'
+                      ? t('runtime.grid.dmEyebrow')
+                      : t('runtime.grid.playerEyebrow')
+                  }
+                  title={t('runtime.grid.title')}
+                  tone={mode}
+                >
+                  <div className="mb-3 flex justify-end">
+                    <ActionButton
+                      label={t('runtime.game.enter')}
+                      onClick={() => setGameView(true)}
+                      variant="secondary"
+                    />
+                  </div>
+                  {railElement}
+                  {mapElement}
+                  {controlsElement}
+                </Panel>
+              );
+            })()}
 
             <LatestEventFeed entries={feedEntries} t={t} />
 
@@ -4772,7 +4836,13 @@ export function RuntimeCockpit() {
             </Panel>
           </div>
 
-          <aside className="grid content-start gap-5">
+          <aside
+            className={
+              gameView
+                ? `fixed inset-y-0 right-0 z-50 grid w-[min(460px,100vw)] content-start gap-5 overflow-y-auto bg-[#0d0a07] p-4 shadow-2xl shadow-black transition-transform duration-200 ${gameDrawerOpen ? 'translate-x-0' : 'translate-x-full'}`
+                : 'grid content-start gap-5'
+            }
+          >
             <RecoveryReliabilityPanel
               summary={recoveryReliabilitySummary}
               t={t}
