@@ -1229,10 +1229,19 @@ export async function assertPlayerCannotSee(
     const leaked = frames.filter((frame) => frame.raw.includes(identifier));
 
     if (leaked.length > 0) {
+      // Which kind of frame carried it tells a stale-scene race on the server
+      // (an update or initial_sync projected from an old scene) apart from a
+      // legitimately-revealed frame that simply landed late in the window.
+      const details = leaked.map((frame) => ({
+        event: frame.event,
+        index: frames.indexOf(frame) + fromIndex,
+        projectedAt: frame.parsed?.scene?.projectedAt ?? null,
+        reason: frame.parsed?.reason ?? null,
+        receivedAt: frame.receivedAt ?? null,
+      }));
+
       fail(
-        `${label}: "${identifier}" appeared as a substring in ${leaked.length} Player SSE frame(s) (${leaked
-          .map((frame) => frame.event)
-          .join(', ')}) between frames ${fromIndex} and ${toIndex}.`,
+        `${label}: "${identifier}" appeared as a substring in ${leaked.length} Player SSE frame(s) between frames ${fromIndex} and ${toIndex}: ${JSON.stringify(details)}`,
       );
     }
   }

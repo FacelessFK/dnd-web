@@ -20,6 +20,7 @@ import {
   type CommandIdempotencyCategory,
   type IdempotentCommand,
 } from './command-idempotency-store.js';
+import { runSerializedSceneWrite } from './scene-write-queue.js';
 import type { CommandEventOutboxDispatcherLike } from './command-event-outbox-dispatcher.js';
 import { DbBackedCharacterRepository } from './db-character-repository.js';
 import { DbBackedEncounterStore } from './db-encounter-store.js';
@@ -155,7 +156,7 @@ export class DbBackedCombatCommandTransactionBoundary {
         cached.sceneCache &&
         params.runtime.scenes instanceof DbBackedSceneStore
       ) {
-        params.runtime.scenes.replaceScenes(cached.sceneCache);
+        params.runtime.scenes.applyCommittedScenes(cached.sceneCache);
       }
 
       return this.clone(cached.response);
@@ -167,27 +168,43 @@ export class DbBackedCombatCommandTransactionBoundary {
       return null;
     }
 
-    const result = await this.unitOfWork.transaction((context) =>
-      this.runInTransaction(
-        context,
-        params,
-        prepared,
-        idempotencyKey,
-        fingerprint,
-      ),
+    // Combat forks and writes scenes too (HP lives on scene combatants), so it
+    // shares the scene-write lane with scene commands: an attack that started
+    // before a conceal must not write its pre-conceal copy of the scene after.
+    // Narrowed above; captured so the narrowing survives into the callback.
+    const encounterStore = params.runtime.encounters;
+    const result = await runSerializedSceneWrite(
+      getCommandSessionId(params.command),
+      async () => {
+        const committed = await this.unitOfWork.transaction((context) =>
+          this.runInTransaction(
+            context,
+            params,
+            prepared,
+            idempotencyKey,
+            fingerprint,
+          ),
+        );
+
+        if (!committed) {
+          return null;
+        }
+
+        encounterStore.replaceEncountersBySession(committed.encounterCache);
+
+        if (
+          committed.sceneCache &&
+          params.runtime.scenes instanceof DbBackedSceneStore
+        ) {
+          params.runtime.scenes.applyCommittedScenes(committed.sceneCache);
+        }
+
+        return committed;
+      },
     );
 
     if (!result) {
       return null;
-    }
-
-    params.runtime.encounters.replaceEncountersBySession(result.encounterCache);
-
-    if (
-      result.sceneCache &&
-      params.runtime.scenes instanceof DbBackedSceneStore
-    ) {
-      params.runtime.scenes.replaceScenes(result.sceneCache);
     }
 
     if (!result.dispatchIdempotencyKey) {
@@ -375,7 +392,7 @@ export class DbBackedCombatCommandTransactionBoundary {
         dispatchIdempotencyKey: idempotencyKey,
         encounterCache: encounters.cloneEncountersBySession(),
         response,
-        sceneCache: scenes?.cloneScenes() ?? null,
+        sceneCache: scenes?.changedScenes() ?? null,
       };
     }
 
@@ -400,7 +417,7 @@ export class DbBackedCombatCommandTransactionBoundary {
       dispatchIdempotencyKey: null,
       encounterCache: encounters.cloneEncountersBySession(),
       response: this.clone(concurrentRecord.response) as TResponse,
-      sceneCache: scenes?.cloneScenes() ?? null,
+      sceneCache: scenes?.changedScenes() ?? null,
     };
   }
 
