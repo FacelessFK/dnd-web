@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "test": "node --import tsx --test \"lib/*.test.ts\" \"scripts/*.test.mjs\"",
+    "test": "node --import tsx --test \"lib/*.test.ts\" \"lib/*/*.test.ts\" \"scripts/*.test.mjs\"",
     "test:smoke:builder-export-db": "node scripts/character-builder-export-db-smoke.mjs",
     "test:smoke:map-builder": "node scripts/map-builder-smoke.mjs",
     "test:smoke:bridge-db": "node scripts/runtime-bridge-db-smoke.mjs",
@@ -19,13 +19,15 @@
     "test:smoke:m1-db-browser-restart": "node scripts/m1-db-browser-restart-smoke.mjs",
     "test:preflight:intent-terminality": "node scripts/m2-intent-terminality-preflight.mjs",
     "test:smoke:m2-game-hud": "node scripts/m2-game-hud-acceptance.mjs",
-    "test:smoke:m3-fog": "node scripts/m3-fog-projection-smoke.mjs"
+    "test:smoke:m3-fog": "node scripts/m3-fog-projection-smoke.mjs",
+    "bench:map": "node scripts/map-benchmark.mjs"
   },
   "dependencies": {
     "@dnd/protocol": "workspace:*",
     "@dnd/rules": "workspace:*",
     "next": "^15.0.0",
     "pdf-lib": "^1.17.1",
+    "pixi.js": "^8.23.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
