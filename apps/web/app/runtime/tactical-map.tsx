@@ -16,6 +16,11 @@ import type { ActiveSceneState, Scene, ScenePosition } from '@dnd/protocol';
 
 import { useI18n } from '../../lib/i18n';
 import {
+  readRendererPreference,
+  usePixiBoard,
+  type BoardRendererKind,
+} from './use-pixi-board';
+import {
   createCellProjection,
   drawMapFrame,
   drawTerrainLayers,
@@ -76,6 +81,8 @@ export function TacticalMap(props: TacticalMapProps) {
   });
   const [camera, setCamera] = useState<MapCamera | null>(null);
   const [hoveredCell, setHoveredCell] = useState<ScenePosition | null>(null);
+  const [rendererPreference, setRendererPreference] =
+    useState<BoardRendererKind>('pixi');
   const dragStateRef = useRef<{
     pointerId: number;
     lastX: number;
@@ -161,6 +168,47 @@ export function TacticalMap(props: TacticalMapProps) {
       }).map(toCellKey),
     );
   }, [movingToken, props.movementBudgetFeet, props.scene, tokens]);
+
+  useEffect(() => {
+    setRendererPreference(readRendererPreference(window.location.search));
+  }, []);
+
+  const pixiState = useMemo(
+    () =>
+      camera && viewport.width > 0 && viewport.height > 0
+        ? {
+            camera,
+            decor,
+            grid,
+            hoveredCell,
+            reachableCellKeys,
+            selectedCell: props.selectedCell,
+            selectedSceneEntityId: props.selectedSceneEntityId,
+            terrainTiles,
+            tokens,
+            viewport,
+          }
+        : null,
+    [
+      camera,
+      decor,
+      grid,
+      hoveredCell,
+      props.selectedCell,
+      props.selectedSceneEntityId,
+      reachableCellKeys,
+      terrainTiles,
+      tokens,
+      viewport,
+    ],
+  );
+  const pixi = usePixiBoard({
+    cellCount: grid.width * grid.height,
+    enabled: rendererPreference === 'pixi',
+    state: pixiState,
+  });
+  const activeRenderer: BoardRendererKind =
+    rendererPreference === 'pixi' && !pixi.failed ? 'pixi' : 'canvas';
 
   // Measure the drawing surface so camera maths always works in real pixels.
   useEffect(() => {
@@ -443,7 +491,13 @@ export function TacticalMap(props: TacticalMapProps) {
   useEffect(() => {
     const canvas = canvasRef.current;
 
-    if (!canvas || !camera || viewport.width === 0 || viewport.height === 0) {
+    if (
+      activeRenderer !== 'canvas' ||
+      !canvas ||
+      !camera ||
+      viewport.width === 0 ||
+      viewport.height === 0
+    ) {
       return;
     }
 
@@ -484,6 +538,7 @@ export function TacticalMap(props: TacticalMapProps) {
 
     return () => window.cancelAnimationFrame(frameHandle);
   }, [
+    activeRenderer,
     camera,
     decor,
     grid,
@@ -526,6 +581,7 @@ export function TacticalMap(props: TacticalMapProps) {
       <div
         className="relative h-[clamp(360px,58vh,720px)] w-full touch-none overflow-hidden rounded-3xl border border-amber-500/25 bg-[#0a0806] shadow-[inset_0_2px_40px_rgba(0,0,0,0.9)] focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300"
         data-tactical-map
+        data-board-renderer={activeRenderer}
         onKeyDown={handleKeyDown}
         onPointerCancel={handlePointerUp}
         onPointerDown={handlePointerDown}
@@ -538,7 +594,17 @@ export function TacticalMap(props: TacticalMapProps) {
         aria-label={t('runtime.map.label')}
         tabIndex={0}
       >
-        <canvas className="block" ref={canvasRef} />
+        {activeRenderer === 'canvas' ? (
+          <canvas className="block" ref={canvasRef} />
+        ) : null}
+        {rendererPreference === 'pixi' ? (
+          <div
+            className={
+              activeRenderer === 'pixi' ? 'absolute inset-0' : 'hidden'
+            }
+            ref={pixi.hostRef}
+          />
+        ) : null}
 
         <div
           aria-label={t('runtime.board.gridLabel')}
