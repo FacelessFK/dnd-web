@@ -191,3 +191,21 @@ export function getHitIntensity(
 
   return t < 0 || t >= 1 ? 0 : (1 - t) ** 2;
 }
+
+export const DEFEAT_DURATION_MS = 450;
+
+/**
+ * 0..1 progress of the collapse a token plays when the viewer sees it go down.
+ * A token that was already defeated when first seen has no timestamp and is
+ * simply drawn in its final state (1).
+ */
+export function getDefeatProgress(
+  defeatedAt: number | undefined,
+  now: number,
+): number {
+  if (defeatedAt === undefined) {
+    return 1;
+  }
+
+  return easeOutCubic((now - defeatedAt) / DEFEAT_DURATION_MS);
+}
