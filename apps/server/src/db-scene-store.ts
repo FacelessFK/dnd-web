@@ -5,6 +5,8 @@ import { SceneStoreError, type SceneRepository } from './scene-store.js';
 
 export class DbBackedSceneStore implements SceneRepository {
   private readonly scenes: Map<SceneId, Scene>;
+  /** Scenes this store has written - for a transaction fork, its changes. */
+  private readonly written = new Set<SceneId>();
 
   private constructor(
     private readonly database: SceneRecordDatabase,
@@ -35,6 +37,7 @@ export class DbBackedSceneStore implements SceneRepository {
     const storedScene = this.fromDocument(row.record);
 
     this.scenes.set(storedScene.id, this.clone(storedScene));
+    this.written.add(storedScene.id);
 
     return storedScene;
   }
@@ -73,6 +76,7 @@ export class DbBackedSceneStore implements SceneRepository {
     const storedScene = this.fromDocument(row.record);
 
     this.scenes.set(storedScene.id, this.clone(storedScene));
+    this.written.add(storedScene.id);
 
     return storedScene;
   }
@@ -86,10 +90,34 @@ export class DbBackedSceneStore implements SceneRepository {
     );
   }
 
-  replaceScenes(scenes: Map<SceneId, Scene>): void {
-    this.scenes.clear();
+  /**
+   * The scenes this store wrote, as they now stand. On a transaction fork that
+   * is exactly what the transaction changed - nothing it merely read.
+   */
+  changedScenes(): Map<SceneId, Scene> {
+    return new Map(
+      [...this.written].flatMap((sceneId) => {
+        const scene = this.scenes.get(sceneId);
 
-    for (const [sceneId, scene] of scenes.entries()) {
+        return scene ? [[sceneId, this.clone(scene)] as const] : [];
+      }),
+    );
+  }
+
+  /**
+   * Merge scenes a committed transaction wrote into the shared cache, and
+   * touch nothing else.
+   *
+   * This used to replace the whole cache with the transaction's fork, which
+   * was a copy taken when the transaction *started*. A transaction that
+   * overlapped another's commit then put every scene back the way it had been
+   * - and the M1 browser acceptance caught the result: a creature the GM had
+   * just re-concealed reached a Player's frame, because the projection was
+   * handed a scene from before the conceal. Concealment is only as good as
+   * the scene it is applied to.
+   */
+  applyCommittedScenes(scenes: Map<SceneId, Scene>): void {
+    for (const [sceneId, scene] of scenes) {
       this.scenes.set(sceneId, this.clone(scene));
     }
   }
