@@ -6,9 +6,12 @@ import {
 import type {
   ActiveSceneState,
   GridDefinition,
+  SceneEntity,
   SceneTerrainTile,
   ScenePosition,
 } from '@dnd/protocol';
+
+type SceneTransitionKind = NonNullable<SceneEntity['transition']>['kind'];
 import {
   buildRenderedTerrain,
   type RuntimeScene,
@@ -402,6 +405,19 @@ export function getCameraAfterPan(params: {
 
 export type MapTokenKind = 'player' | 'ally' | 'monster' | 'npc';
 
+/**
+ * Everything the map is told about a seated character: a name, an HP pair,
+ * and the condition tags on its live overlay. Nothing else - no abilities, no
+ * character ID - so the renderer cannot grow a dependency on the character
+ * record. Conditions are here because ROADMAP M4 asks for them to be visible
+ * on the board; they are values the client already holds, not new disclosure.
+ */
+export type MapCharacterSummary = {
+  name: string;
+  hp: { current: number; max: number };
+  conditions?: readonly string[];
+};
+
 export type MapToken = {
   id: string;
   kind: MapTokenKind;
@@ -411,6 +427,8 @@ export type MapToken = {
   position: ScenePosition;
   footprint: { width: number; height: number };
   hp: { current: number; max: number } | null;
+  /** Condition tags exactly as the server stores them; may be free text. */
+  conditions: readonly string[];
   defeated: boolean;
   isCurrentTurn: boolean;
   isSelected: boolean;
@@ -452,10 +470,7 @@ export const UNNAMED_TOKEN_LABEL = '—';
 
 export function buildMapTokens(params: {
   activeScene: ActiveSceneState | null;
-  characterNamesByParticipant: Record<
-    string,
-    { name: string; hp: { current: number; max: number } } | undefined
-  >;
+  characterNamesByParticipant: Record<string, MapCharacterSummary | undefined>;
   currentTurnCombatantId: string | null;
   currentTurnParticipantId: string | null;
   ownParticipantId: string | null;
@@ -479,6 +494,7 @@ export function buildMapTokens(params: {
     const name = character?.name ?? UNNAMED_TOKEN_LABEL;
 
     tokens.push({
+      conditions: character?.conditions ?? [],
       defeated: character ? character.hp.current <= 0 : false,
       entityId: null,
       footprint: { width: 1, height: 1 },
@@ -503,6 +519,8 @@ export function buildMapTokens(params: {
     }
 
     tokens.push({
+      // Combatants carry no condition tags in the scene protocol.
+      conditions: [],
       defeated: entity.combatant.hp.current <= 0,
       entityId: entity.id,
       footprint: {
@@ -533,6 +551,14 @@ export type MapDecorKind = 'object' | 'terrain' | 'spawn' | 'transition';
 export type MapDecor = {
   id: string;
   kind: MapDecorKind;
+  /** Set for transitions: which kind of exit to draw. */
+  transitionKind: SceneTransitionKind | null;
+  /**
+   * An enabled light source, in cells. Only the GM's authoritative scene
+   * carries one; a player's projection omits the lighting configuration and
+   * sees its effect as cell illumination instead.
+   */
+  light: { brightRadius: number; dimRadius: number } | null;
   name: string;
   position: ScenePosition;
   footprint: { width: number; height: number };
@@ -564,9 +590,19 @@ export function buildMapDecor(
       hidden: isHidden(entity),
       id: entity.id,
       kind: resolveDecorKind(entity),
+      light: resolveDecorLight(entity),
       name: entity.name,
       position: { x: entity.position.x, y: entity.position.y },
+      transitionKind: entity.transition?.kind ?? null,
     }));
+}
+
+function resolveDecorLight(entity: RuntimeSceneEntity): MapDecor['light'] {
+  const source = 'lightSource' in entity ? entity.lightSource : null;
+
+  return source?.enabled
+    ? { brightRadius: source.brightRadius, dimRadius: source.dimRadius }
+    : null;
 }
 
 function resolveDecorKind(entity: RuntimeSceneEntity): MapDecorKind {

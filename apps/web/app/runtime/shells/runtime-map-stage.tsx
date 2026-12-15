@@ -28,15 +28,13 @@ import { CurrentTurnRail } from '../hud/action-economy-feedback';
 import { MovementFeedback } from '../hud/encounter-feedback';
 import { TacticalMap } from '../tactical-map';
 import type { RuntimeScene } from '../../../lib/runtime-scene-view';
+import type { MapCharacterSummary } from '../../../lib/tactical-map-render';
 
 export type RuntimeMapStageProps = {
   actingParticipantId: string;
   activeScene: ActiveSceneState | null;
   actorOptions: Array<{ label: string; value: string }>;
-  characterNamesByParticipant: Record<
-    string,
-    { name: string; hp: { current: number; max: number } } | undefined
-  >;
+  characterNamesByParticipant: Record<string, MapCharacterSummary | undefined>;
   currentTurnCombatantId: string | null;
   currentTurnParticipantId: string | null;
   currentTurnSummary: CurrentTurnRailSummary | null;

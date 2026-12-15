@@ -343,19 +343,20 @@ is untouched.
 
 `corepack pnpm --filter @dnd/web bench:map` drives `/dev/map-benchmark` (served
 by `next dev`; a production build serves it only with `ENABLE_MAP_BENCHMARK=1`)
-on a deterministic 100×100 map with 50 tokens that walk and take damage, in a
+on a deterministic 100×100 map with 50 tokens that walk, take damage and carry
+conditions, plus doors, gates, portals and torches, in a
 GPU-enabled Chrome at 1600×900, and records which GPU it actually got. The
 baseline is `apps/web/scripts/map-benchmark-baseline.json`, measured with the
 vsync cap lifted so it shows headroom rather than flat-lining at 60:
 
-| renderer                | pan, 48px cells  | close, 120px | whole map        |
-| ----------------------- | ---------------- | ------------ | ---------------- |
-| PixiJS                  | 160 fps          | 191 fps      | 194 fps          |
-| PixiJS, player fog r=30 | 194 fps          | 216 fps      | 200 fps          |
-| Canvas 2D               | 82 fps, 31% slow | 320 fps      | 22 fps, 85% slow |
+| renderer                | pan, 48px cells   | close, 120px | whole map        |
+| ----------------------- | ----------------- | ------------ | ---------------- |
+| PixiJS                  | 182 fps           | 198 fps      | 199 fps          |
+| PixiJS, player fog r=30 | 203 fps           | 224 fps      | 207 fps          |
+| Canvas 2D               | 108 fps, 23% slow | 454 fps      | 29 fps, 73% slow |
 
-"Slow" is the share of frames over 20 ms. PixiJS had no slow frames in any
-phase; its p95 frame time stays under 12 ms. Capped at 60 Hz, PixiJS holds
+"Slow" is the share of frames over 20 ms. PixiJS stays at or under 1% slow
+frames in every phase; its p95 frame time stays under 10 ms. Capped at 60 Hz, PixiJS holds
 60 fps in every phase while Canvas 2D drops to 39 fps panning and 19 fps on the
 whole map. Machine: Intel UHD Graphics 620 through ANGLE/Mesa - a modest laptop
 GPU, which is the PRD §17 target. Two fixes the benchmark found are in the
@@ -371,9 +372,23 @@ so there is nothing under the blur), tokens that glide between cells with a
 step arc, hit and heal flashes with floating numbers, a light on the acting
 token, and a vignette. Motion and effect maths are pure and unit tested.
 
-**Still open in M4.** Painted art to replace the procedural tiles; door, trap
-and condition animations; visual capture diffs. The procedural tiles are a
-stand-in, not the visual identity.
+**Landed in the second wave.** Scene entities are drawn as what they are -
+doors, gates, stairs, portals, archways, crates, barrels, chests, bushes,
+boulders and spawn runes - instead of labelled boxes. A door swings on its
+hinge and a gate's bars lift when the server reports it no longer blocks
+vision; a door first seen does not swing. Enabled entity light sources throw
+flickering light (GM view only, since a player's projection carries no
+lighting configuration). Conditions show on tokens: a pip per condition, an
+aura for poisoned, frightened, charmed and blinded, prone tokens lie down,
+incapacitated ones drain of colour, petrified ones turn to stone, invisible
+ones shimmer. The map now receives each seated character's condition tags -
+the one field M4 added to what the renderer may know - and every cell's
+accessible label names them in the reader's language. That label also stopped
+saying "Cell" in English to Persian screen readers.
+
+**Still open in M4.** Painted art to replace the procedural tiles and props;
+trap animations (traps are not yet scene data); visual capture diffs. The
+procedural art is a stand-in, not the visual identity.
 
 ---
 

@@ -260,14 +260,17 @@ test("the GM's target list keeps the IDs their tools are built out of", () => {
   );
 });
 
-test('the map only ever learns a name and an HP pair', () => {
+test('the map only ever learns a name, an HP pair and condition tags', () => {
   const model = deriveRuntimeTableModel(tableModelInput('dm'));
   const summary = model.mapCharacterSummaries['player-001'];
 
   assert.ok(summary);
-  assert.deepEqual(Object.keys(summary).sort(), ['hp', 'name']);
+  assert.deepEqual(Object.keys(summary).sort(), ['conditions', 'hp', 'name']);
   assert.equal(summary.name, 'Sable');
   // Narrowing here is the seam the renderer sits behind: it must not be able to
-  // reach conditions, abilities or a character ID.
+  // reach abilities, a character ID, or anything else on the record. M4 widened
+  // it by exactly one field - the live overlay's condition tags - because the
+  // board has to show conditions; those are values the client already holds.
   assert.deepEqual(Object.keys(summary.hp).sort(), ['current', 'max']);
+  assert.ok(Array.isArray(summary.conditions));
 });

@@ -415,6 +415,7 @@ test('buildBlockedCellKeys covers terrain, blocking entities, and other tokens',
     scene,
     tokens: [
       {
+        conditions: [],
         defeated: false,
         entityId: null,
         footprint: { width: 1, height: 1 },
@@ -430,6 +431,7 @@ test('buildBlockedCellKeys covers terrain, blocking entities, and other tokens',
         position: { x: 3, y: 0 },
       },
       {
+        conditions: [],
         defeated: false,
         entityId: 'entity_goblin',
         footprint: { width: 1, height: 1 },
