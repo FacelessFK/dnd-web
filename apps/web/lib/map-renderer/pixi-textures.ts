@@ -5,6 +5,8 @@
 import { Rectangle, Texture } from 'pixi.js';
 import type { SceneTerrainTile } from '@dnd/protocol';
 
+import type { MapArt } from './pixi-art';
+
 import { getTileStyle, getTokenPalette } from '../tactical-map-render';
 import type { MapTokenKind } from '../tactical-map-render';
 import {
@@ -137,7 +139,11 @@ function paintToken(context: CanvasRenderingContext2D, kind: MapTokenKind) {
   context.stroke();
 }
 
-export function createMapTextures(): MapTextures {
+/**
+ * Painted art from the manifest wins wherever it exists; the procedural
+ * atlases fill every slot it does not cover.
+ */
+export function createMapTextures(art: MapArt | null = null): MapTextures {
   const floors = buildAtlas(PAINTED_TILES.length * TILE_VARIANTS, (ctx, i) =>
     paintTileVariant(
       ctx,
@@ -191,11 +197,23 @@ export function createMapTextures(): MapTextures {
 
   return {
     floor(tile, variant) {
+      const painted = art?.tile(tile, variant);
+
+      if (painted) {
+        return painted;
+      }
+
       const index = Math.max(0, PAINTED_TILES.indexOf(tile));
 
       return floors.frames[index * TILE_VARIANTS + (variant % TILE_VARIANTS)]!;
     },
     raisedFace(tile, variant) {
+      const painted = art?.tileTop(tile, variant);
+
+      if (painted) {
+        return painted;
+      }
+
       const index = Math.max(0, RAISED_TILES.indexOf(tile));
 
       return faces.frames[index * TILE_VARIANTS + (variant % TILE_VARIANTS)]!;

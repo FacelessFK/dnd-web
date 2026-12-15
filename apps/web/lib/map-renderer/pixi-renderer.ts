@@ -10,6 +10,7 @@ import { Application, Container, Graphics, Sprite } from 'pixi.js';
 
 import type { MapDecor } from '../tactical-map-render';
 import type { MapRenderer, MapRenderFrame } from './frame';
+import { loadMapArt } from './pixi-art';
 import { PixiDecorLayer } from './pixi-decor-layer';
 import { createMapTextures, type MapTextures } from './pixi-textures';
 import { PixiTerrainLayer } from './pixi-terrain-layer';
@@ -43,11 +44,13 @@ export async function createPixiMapRenderer(
     return null;
   }
 
+  const art = await loadMapArt();
   let textures: MapTextures;
 
   try {
-    textures = createMapTextures();
+    textures = createMapTextures(art);
   } catch {
+    art.destroy();
     app.destroy(true);
     return null;
   }
@@ -55,14 +58,16 @@ export async function createPixiMapRenderer(
   const canvas = app.canvas as HTMLCanvasElement;
 
   canvas.className = 'block';
+  // How many painted art files are in use; 0 means fully procedural.
+  canvas.dataset.mapArt = String(art.loadedCount);
   host.appendChild(canvas);
 
   const world = new Container();
   const terrain = new PixiTerrainLayer(textures);
-  const tokens = new PixiTokenLayer(textures);
+  const tokens = new PixiTokenLayer(textures, art);
   const lights = new Container();
   const range = new Graphics();
-  const decor = new PixiDecorLayer(textures.light);
+  const decor = new PixiDecorLayer(textures.light, art);
   const highlights = new Graphics();
   const turnLight = new Sprite(textures.light);
   const vignette = new Sprite(textures.vignette);
@@ -187,6 +192,7 @@ export async function createPixiMapRenderer(
       tokens.destroy();
       app.destroy({ removeView: true }, { children: true });
       textures.destroy();
+      art.destroy();
     },
   };
 }
